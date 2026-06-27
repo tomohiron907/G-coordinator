@@ -2,6 +2,9 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
@@ -34,6 +37,11 @@ fn make_python_cmd(app: &AppHandle, script: &str) -> Command {
 
         let mut cmd = Command::new(python);
         cmd.arg(root.join("python").join(script));
+
+        // Hide console window on Windows
+        #[cfg(windows)]
+        cmd.creation_flags(0x08000000);
+
         cmd
     }
     #[cfg(not(debug_assertions))]
@@ -56,7 +64,14 @@ fn make_python_cmd(app: &AppHandle, script: &str) -> Command {
             .ok()
             .and_then(|p| p.parent().map(|p| p.to_path_buf()))
             .unwrap_or_default();
-        Command::new(exe_dir.join(bin_name))
+
+        let mut cmd = Command::new(exe_dir.join(bin_name));
+
+        // Hide console window on Windows
+        #[cfg(windows)]
+        cmd.creation_flags(0x08000000);
+
+        cmd
     }
 }
 
