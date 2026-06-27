@@ -24,7 +24,14 @@ fn make_python_cmd(app: &AppHandle, script: &str) -> Command {
     {
         let _ = app;
         let root = workspace_root();
+
+        // Use platform-specific Python paths
+        #[cfg(windows)]
+        let python = root.join(".venv").join("Scripts").join("python.exe");
+
+        #[cfg(not(windows))]
         let python = root.join(".venv").join("bin").join("python3");
+
         let mut cmd = Command::new(python);
         cmd.arg(root.join("python").join(script));
         cmd
@@ -40,6 +47,11 @@ fn make_python_cmd(app: &AppHandle, script: &str) -> Command {
             "completion_data.py" => "completion-data",
             other => other.trim_end_matches(".py"),
         };
+
+        // Add .exe extension on Windows
+        #[cfg(windows)]
+        let bin_name = format!("{}.exe", bin_name);
+
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|p| p.to_path_buf()))
