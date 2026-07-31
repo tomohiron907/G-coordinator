@@ -55,6 +55,6 @@ for height in range(LAYER):
         infill.retraction = True
         full_object.append(infill)
     
-gc.gui_export(full_object)
+gc.preview(full_object)
     
 

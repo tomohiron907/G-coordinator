@@ -92,7 +92,7 @@ for height in range(LAYER):
     wall = gc.Path(x, y, z)
     full_object.append(wall)
 
-gc.gui_export(full_object)
+gc.preview(full_object)
 ```
 
 
@@ -322,7 +322,7 @@ for height in range(LAYER):
     wall = gc.Path(x, y, z)
     full_object.append(wall)
 
-gc.gui_export(full_object)
+gc.preview(full_object)
 ```
 <br>
 

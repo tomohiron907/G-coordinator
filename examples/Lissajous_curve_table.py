@@ -1,3 +1,4 @@
+import math
 import numpy as np
 import gcoordinator as gc
 
@@ -30,4 +31,4 @@ for height in range(LAYER):
             full_object.append(curve)
 
 
-gc.gui_export(full_object)
+gc.preview(full_object)

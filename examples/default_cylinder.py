@@ -12,4 +12,4 @@ for height in range(LAYER):
     z = np.full_like(arg, (height+1) * 0.2)
     wall = gc.Path(x, y, z)
     full_object.append(wall)
-gc.gui_export(full_object)
+gc.preview(full_object)

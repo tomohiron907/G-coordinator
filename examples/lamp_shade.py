@@ -35,4 +35,4 @@ for height in range(400, 426):
 
 
         
-gc.gui_export(full_object)
+gc.preview(full_object)

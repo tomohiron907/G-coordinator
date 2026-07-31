@@ -44,4 +44,4 @@ for height in range(LAYER):
         base = gc.line_infill(wall_2, infill_distance=0.8, angle=np.pi/4+np.pi/2*height)
         full_object.append(base)
 
-gc.gui_export(full_object)
+gc.preview(full_object)

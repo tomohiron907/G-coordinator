@@ -49,7 +49,7 @@ fi
 
 echo "==> Installing dependencies"
 uv pip install --python "$PYTHON" \
-  "gcoordinator==0.0.23" \
+  "gcoordinator==0.0.24" \
   "pyinstaller>=6.0" \
   "numpy" \
   "contourpy" \

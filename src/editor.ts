@@ -16,7 +16,7 @@ const DEFAULT_CODE = `# Documentation:
 import gcoordinator as gc
 
 
-gc.gui_export()
+gc.preview()
 `;
 
 let editor: monaco.editor.IStandaloneCodeEditor | null = null;

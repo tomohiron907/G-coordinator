@@ -29,5 +29,5 @@ for height in range(LAYER):
         gyroid = gc.gyroid_infill(wall, infill_distance = 2)
         full_object.append(gyroid)
     
-gc.gui_export(full_object)
+gc.preview(full_object)
 

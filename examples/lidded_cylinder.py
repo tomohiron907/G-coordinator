@@ -17,4 +17,4 @@ for i in range(70):
     offset = gc.Transform.offset(offset, - 0.4)
     full_object.append(offset)
 
-gc.gui_export(full_object)
+gc.preview(full_object)

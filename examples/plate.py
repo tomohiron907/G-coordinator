@@ -15,4 +15,4 @@ for height in range(LAYER):
     full_object.append(wall)
     full_object.append(infill)
     
-gc.gui_export(full_object)
+gc.preview(full_object)

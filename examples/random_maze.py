@@ -30,4 +30,4 @@ for height in range(LAYER):
             full_object.append(seg)
 
 
-gc.gui_export(full_object)
+gc.preview(full_object)

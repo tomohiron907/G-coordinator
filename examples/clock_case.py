@@ -71,7 +71,7 @@ for height in range(LAYER):
         outer_wall = gc.Transform.offset(outer_wall, 0.4)
         full_object.append(outer_wall)
         
-gc.gui_export(full_object)
+gc.preview(full_object)
         
     
 

@@ -34,4 +34,4 @@ for height in range(10):
     hilbert = gc.Transform.move(hilbert, -100, -100)
     full_object.append(hilbert)
 
-gc.gui_export(full_object)
+gc.preview(full_object)

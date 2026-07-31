@@ -1,3 +1,4 @@
+import math
 import numpy as np
 import gcoordinator as gc
 
@@ -16,5 +17,5 @@ for height in range(LAYER):
     infill = gc.gyroid_infill(wall, infill_distance = 6)
     full_object.append(infill)
 
-gc.gui_export(full_object)
+gc.preview(full_object)
 

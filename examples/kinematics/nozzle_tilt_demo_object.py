@@ -23,4 +23,4 @@ while radius < 75:
     radius += 0.6
     cnt += 1
 
-gc.gui_export(full_object)
+gc.preview(full_object)

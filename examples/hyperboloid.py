@@ -44,5 +44,5 @@ for height in range(LAYER):
         inner_wall = gc.Path(x, y, z)
         full_object.append(inner_wall)
     
-gc.gui_export(full_object)
+gc.preview(full_object)
 
