@@ -40,7 +40,8 @@
       "../src/settings/settings.json": "settings/settings.json",
       "../src/settings/start_gcode.txt": "settings/start_gcode.txt",
       "../src/settings/end_gcode.txt": "settings/end_gcode.txt",
-      "../src/resources/FiraCode-Regular.ttf": "resources/FiraCode-Regular.ttf"
+      "../src/resources/FiraCode-Regular.ttf": "resources/FiraCode-Regular.ttf",
+      "../examples/": "examples/"
     },
     "externalBin": [
       "binaries/runner",

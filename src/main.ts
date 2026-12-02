@@ -81,14 +81,17 @@ async function newFile(): Promise<void> {
 async function openFile(): Promise<void> {
   if (!(await confirmDiscardChanges())) return;
   try {
-    const result: { path: string; content: string } | null = await invoke('open_file');
+    const result: { path: string; content: string; bundled: boolean } | null = await invoke('open_file');
     if (result) {
       setCode(result.content);
-      setCurrentFilePath(result.path);
+      // Bundled examples live inside the app and are opened as untitled copies.
+      setCurrentFilePath(result.bundled ? null : result.path);
       markSaved();
       updateTitle();
       consoleClear();
-      consoleLog(`Opened: ${result.path}`);
+      consoleLog(result.bundled
+        ? `Opened example: ${result.path.split('/').pop()} (Save will ask for a location)`
+        : `Opened: ${result.path}`);
     }
   } catch (e: unknown) {
     consoleError('Failed to open file: ' + String(e));

@@ -220,15 +220,32 @@ fn save_gcode_texts(start_gcode: String, end_gcode: String, app: AppHandle) -> R
     Ok(())
 }
 
+/// Sample scripts: the repo's `examples/` in dev, the bundled copy in release.
+fn examples_dir(app: &AppHandle) -> PathBuf {
+    #[cfg(debug_assertions)]
+    {
+        let _ = app;
+        workspace_root().join("examples")
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        app.path()
+            .resource_dir()
+            .unwrap_or_else(|_| workspace_root())
+            .join("examples")
+    }
+}
+
 #[tauri::command]
 async fn open_file(app: AppHandle) -> Result<Option<Value>, String> {
     use tauri_plugin_dialog::DialogExt;
 
-    let file = app
-        .dialog()
-        .file()
-        .add_filter("Python", &["py"])
-        .blocking_pick_file();
+    let mut dialog = app.dialog().file().add_filter("Python", &["py"]);
+    let examples = examples_dir(&app);
+    if examples.is_dir() {
+        dialog = dialog.set_directory(&examples);
+    }
+    let file = dialog.blocking_pick_file();
 
     match file {
         Some(fp) => {
@@ -236,7 +253,14 @@ async fn open_file(app: AppHandle) -> Result<Option<Value>, String> {
             let path_str = path.to_string_lossy().to_string();
             let content = std::fs::read_to_string(&path)
                 .map_err(|e| format!("Failed to read file: {e}"))?;
-            Ok(Some(serde_json::json!({ "path": path_str, "content": content })))
+            // Files inside the app bundle must not be overwritten (it would
+            // break the code signature), so the frontend treats them as templates.
+            let bundled = app
+                .path()
+                .resource_dir()
+                .map(|r| path.starts_with(r))
+                .unwrap_or(false);
+            Ok(Some(serde_json::json!({ "path": path_str, "content": content, "bundled": bundled })))
         }
         None => Ok(None),
     }
