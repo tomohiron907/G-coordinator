@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{AppHandle, Emitter, Manager};
 
 // ---- Subprocess helpers ----
 
@@ -301,6 +302,99 @@ async fn save_gcode_dialog(gcode: String, app: AppHandle) -> Result<Option<Strin
     }
 }
 
+// ---- Native menu ----
+//
+// Menu items emit a "menu" event with the item id; the frontend (main.ts)
+// performs the actual action so that save/open logic stays in one place.
+
+fn build_menu<R: tauri::Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let item = |id: &str, text: &str, accel: Option<&str>| {
+        MenuItem::with_id(app, id, text, true, accel)
+    };
+
+    let file_menu = Submenu::with_items(
+        app,
+        "File",
+        true,
+        &[
+            &item("new", "New", Some("CmdOrCtrl+N"))?,
+            &item("open", "Open…", Some("CmdOrCtrl+O"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &item("save", "Save", Some("CmdOrCtrl+S"))?,
+            &item("save_as", "Save As…", Some("CmdOrCtrl+Shift+S"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &item("export_gcode", "Export G-code…", Some("CmdOrCtrl+Shift+E"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &item("machine_settings", "Machine Settings…", Some("CmdOrCtrl+,"))?,
+            #[cfg(not(target_os = "macos"))]
+            &PredefinedMenuItem::separator(app)?,
+            #[cfg(not(target_os = "macos"))]
+            &PredefinedMenuItem::quit(app, None)?,
+        ],
+    )?;
+
+    let edit_menu = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+
+    let run_menu = Submenu::with_items(
+        app,
+        "Run",
+        true,
+        &[&item("run", "Run", Some("CmdOrCtrl+R"))?],
+    )?;
+
+    let window_menu = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::maximize(app, None)?,
+            #[cfg(target_os = "macos")]
+            &PredefinedMenuItem::fullscreen(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::close_window(app, None)?,
+        ],
+    )?;
+
+    #[cfg(target_os = "macos")]
+    {
+        let app_menu = Submenu::with_items(
+            app,
+            "G-coordinator",
+            true,
+            &[
+                &PredefinedMenuItem::about(app, None, None)?,
+                &PredefinedMenuItem::separator(app)?,
+                &PredefinedMenuItem::services(app, None)?,
+                &PredefinedMenuItem::separator(app)?,
+                &PredefinedMenuItem::hide(app, None)?,
+                &PredefinedMenuItem::hide_others(app, None)?,
+                &PredefinedMenuItem::show_all(app, None)?,
+                &PredefinedMenuItem::separator(app)?,
+                &PredefinedMenuItem::quit(app, None)?,
+            ],
+        )?;
+        Menu::with_items(app, &[&app_menu, &file_menu, &edit_menu, &run_menu, &window_menu])
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Menu::with_items(app, &[&file_menu, &edit_menu, &run_menu, &window_menu])
+    }
+}
+
 // ---- App entry point ----
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -309,6 +403,10 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .menu(build_menu)
+        .on_menu_event(|app, event| {
+            let _ = app.emit("menu", event.id().as_ref());
+        })
         .invoke_handler(tauri::generate_handler![
             run_script,
             export_gcode,

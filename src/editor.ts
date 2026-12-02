@@ -334,13 +334,8 @@ export function initEditor(containerId: string): void {
     document.getElementById('run-btn')?.click();
   });
 
-  editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-    window.dispatchEvent(new CustomEvent('request-save'));
-  });
-
-  editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyS, () => {
-    window.dispatchEvent(new CustomEvent('request-save-as'));
-  });
+  // File shortcuts (Cmd/Ctrl+N/O/S/Shift+S/R ...) are handled by the native
+  // menu in src-tauri/src/lib.rs, which emits a "menu" event to main.ts.
 
   registerDynamicCompletions().catch(console.error);
 }
@@ -364,6 +359,12 @@ export function setCurrentFilePath(path: string | null): void {
 
 export function isModified(): boolean {
   return isModifiedState;
+}
+
+export function newDocument(): void {
+  setCode(DEFAULT_CODE);
+  currentFilePath = null;
+  isModifiedState = false;
 }
 
 export function markSaved(): void {

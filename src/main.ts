@@ -1,10 +1,12 @@
 import './style.css';
 import './preview.ts';
-import { initEditor, getCode, setCode, getCurrentFilePath, setCurrentFilePath, isModified, markSaved } from './editor.ts';
+import { initEditor, getCode, setCode, getCurrentFilePath, setCurrentFilePath, isModified, markSaved, newDocument } from './editor.ts';
 import { initConsole, consoleClear, consoleLog, consoleError } from './console.ts';
 import { initParameters, getSettings, onOriginChange } from './parameters.ts';
 import { showComputing, updateBedSize, updateOrigin } from './preview.ts';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { message } from '@tauri-apps/plugin-dialog';
 import { Pane } from 'tweakpane';
 
 // ---- Init ----
@@ -55,20 +57,73 @@ async function saveFileAs(): Promise<boolean> {
   }
 }
 
-window.addEventListener('request-save', () => { saveFile(); });
-window.addEventListener('request-save-as', () => { saveFileAs(); });
+/** Ask what to do with unsaved changes. Returns true if it is OK to proceed. */
+async function confirmDiscardChanges(): Promise<boolean> {
+  if (!isModified()) return true;
+  const SAVE = 'Save';
+  const DONT_SAVE = "Don't Save";
+  const answer = await message('Do you want to save the changes you made?', {
+    title: 'G-coordinator',
+    kind: 'warning',
+    buttons: { yes: SAVE, no: DONT_SAVE, cancel: 'Cancel' },
+  });
+  if (answer === SAVE || answer === 'Yes') return saveFile();
+  return answer === DONT_SAVE || answer === 'No';
+}
 
-window.addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey) {
-    if (e.shiftKey && e.key === 'S') {
-      e.preventDefault();
-      saveFileAs();
-    } else if (!e.shiftKey && e.key === 's') {
-      e.preventDefault();
-      saveFile();
+async function newFile(): Promise<void> {
+  if (!(await confirmDiscardChanges())) return;
+  newDocument();
+  updateTitle();
+  consoleClear();
+}
+
+async function openFile(): Promise<void> {
+  if (!(await confirmDiscardChanges())) return;
+  try {
+    const result: { path: string; content: string } | null = await invoke('open_file');
+    if (result) {
+      setCode(result.content);
+      setCurrentFilePath(result.path);
+      markSaved();
+      updateTitle();
+      consoleClear();
+      consoleLog(`Opened: ${result.path}`);
     }
+  } catch (e: unknown) {
+    consoleError('Failed to open file: ' + String(e));
   }
-});
+}
+
+// ---- Native menu (shortcuts are defined in src-tauri/src/lib.rs) ----
+
+let menuBusy = false;
+
+listen<string>('menu', async (event) => {
+  // Ignore repeated shortcuts while a dialog from a previous one is open.
+  if (menuBusy) return;
+  menuBusy = true;
+  try {
+    switch (event.payload) {
+      case 'new':              await newFile(); break;
+      case 'open':             await openFile(); break;
+      case 'save':             await saveFile(); break;
+      case 'save_as':          await saveFileAs(); break;
+      case 'run':              document.getElementById('run-btn')?.click(); break;
+      case 'export_gcode':     clickIfEnabled('export-gcode-btn'); break;
+      case 'machine_settings': document.getElementById('machine-settings-btn')?.click(); break;
+    }
+  } finally {
+    menuBusy = false;
+  }
+}).catch(console.error);
+
+function clickIfEnabled(id: string): void {
+  const el = document.getElementById(id);
+  if (el && !el.hasAttribute('disabled')) el.click();
+}
+
+updateTitle();
 
 let lastPickleB64: string | null = null;
 
@@ -147,21 +202,7 @@ document.getElementById('run-btn')!.addEventListener('click', async () => {
 
 // ---- Open file button ----
 
-document.getElementById('open-btn')!.addEventListener('click', async () => {
-  try {
-    const result: { path: string; content: string } | null = await invoke('open_file');
-    if (result) {
-      setCode(result.content);
-      setCurrentFilePath(result.path);
-      markSaved();
-      updateTitle();
-      consoleClear();
-      consoleLog(`Opened: ${result.path}`);
-    }
-  } catch (e: unknown) {
-    consoleError('Failed to open file: ' + String(e));
-  }
-});
+document.getElementById('open-btn')!.addEventListener('click', () => { openFile(); });
 
 // ---- Export G-code button ----
 
