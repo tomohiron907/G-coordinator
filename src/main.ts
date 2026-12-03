@@ -6,6 +6,7 @@ import { initParameters, getSettings, onOriginChange } from './parameters.ts';
 import { showComputing, updateBedSize, updateOrigin } from './preview.ts';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { message } from '@tauri-apps/plugin-dialog';
 import { Pane } from 'tweakpane';
 
@@ -98,6 +99,14 @@ async function openFile(): Promise<void> {
   }
 }
 
+// ---- Unsaved changes on close (window close button, Cmd+W) ----
+
+const appWindow = getCurrentWindow();
+
+appWindow.onCloseRequested(async (event) => {
+  if (!(await confirmDiscardChanges())) event.preventDefault();
+}).catch(console.error);
+
 // ---- Native menu (shortcuts are defined in src-tauri/src/lib.rs) ----
 
 let menuBusy = false;
@@ -115,6 +124,7 @@ listen<string>('menu', async (event) => {
       case 'run':              document.getElementById('run-btn')?.click(); break;
       case 'export_gcode':     clickIfEnabled('export-gcode-btn'); break;
       case 'machine_settings': document.getElementById('machine-settings-btn')?.click(); break;
+      case 'quit':             if (await confirmDiscardChanges()) await appWindow.destroy(); break;
     }
   } finally {
     menuBusy = false;
@@ -137,6 +147,10 @@ initParameters('tweakpane-container').then((settings) => {
 }).catch(console.error);
 
 // ---- Run button ----
+
+if (!navigator.userAgent.includes('Mac')) {
+  document.getElementById('run-btn')!.title = 'Run (Ctrl+R / Ctrl+Enter)';
+}
 
 document.getElementById('run-btn')!.addEventListener('click', async () => {
   const path = getCurrentFilePath();

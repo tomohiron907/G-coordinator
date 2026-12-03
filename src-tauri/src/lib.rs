@@ -353,7 +353,7 @@ fn build_menu<R: tauri::Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             #[cfg(not(target_os = "macos"))]
             &PredefinedMenuItem::separator(app)?,
             #[cfg(not(target_os = "macos"))]
-            &PredefinedMenuItem::quit(app, None)?,
+            &item("quit", "Quit", Some("CmdOrCtrl+Q"))?,
         ],
     )?;
 
@@ -408,7 +408,7 @@ fn build_menu<R: tauri::Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 &PredefinedMenuItem::hide_others(app, None)?,
                 &PredefinedMenuItem::show_all(app, None)?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, None)?,
+                &item("quit", "Quit G-coordinator", Some("CmdOrCtrl+Q"))?,
             ],
         )?;
         Menu::with_items(app, &[&app_menu, &file_menu, &edit_menu, &run_menu, &window_menu])
