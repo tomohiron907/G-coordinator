@@ -17,9 +17,12 @@ initEditor('monaco-container');
 
 // ---- Title helpers ----
 
+// Name shown for a document that has no file yet (e.g. a bundled example).
+let untitledName = 'Untitled';
+
 function updateTitle(): void {
   const path = getCurrentFilePath();
-  const name = path ? path.split('/').pop() ?? 'Untitled' : 'Untitled';
+  const name = path ? path.split('/').pop() ?? untitledName : untitledName;
   document.title = (isModified() ? '• ' : '') + name + ' — G-coordinator';
 }
 
@@ -75,6 +78,7 @@ async function confirmDiscardChanges(): Promise<boolean> {
 async function newFile(): Promise<void> {
   if (!(await confirmDiscardChanges())) return;
   newDocument();
+  untitledName = 'Untitled';
   updateTitle();
   consoleClear();
 }
@@ -87,6 +91,7 @@ async function openFile(): Promise<void> {
       setCode(result.content);
       // Bundled examples live inside the app and are opened as untitled copies.
       setCurrentFilePath(result.bundled ? null : result.path);
+      untitledName = result.bundled ? (result.path.split('/').pop() ?? 'Untitled') : 'Untitled';
       markSaved();
       updateTitle();
       consoleClear();
@@ -153,11 +158,9 @@ if (!navigator.userAgent.includes('Mac')) {
 }
 
 document.getElementById('run-btn')!.addEventListener('click', async () => {
-  const path = getCurrentFilePath();
-  if (!path) {
-    const saved = await saveFileAs();
-    if (!saved) return;
-  } else {
+  // Save edits to an existing file first. Documents without a file
+  // (new or bundled examples) run as they are; saving is left to the user.
+  if (getCurrentFilePath() && isModified()) {
     const saved = await saveFile();
     if (!saved) return;
   }
