@@ -2,6 +2,9 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
 use serde_json::Value;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager};
@@ -25,9 +28,21 @@ fn make_python_cmd(app: &AppHandle, script: &str) -> Command {
     {
         let _ = app;
         let root = workspace_root();
+
+        // Use platform-specific Python paths
+        #[cfg(windows)]
+        let python = root.join(".venv").join("Scripts").join("python.exe");
+
+        #[cfg(not(windows))]
         let python = root.join(".venv").join("bin").join("python3");
+
         let mut cmd = Command::new(python);
         cmd.arg(root.join("python").join(script));
+
+        // Hide console window on Windows
+        #[cfg(windows)]
+        cmd.creation_flags(0x08000000);
+
         cmd
     }
     #[cfg(not(debug_assertions))]
@@ -41,11 +56,23 @@ fn make_python_cmd(app: &AppHandle, script: &str) -> Command {
             "completion_data.py" => "completion-data",
             other => other.trim_end_matches(".py"),
         };
+
+        // Add .exe extension on Windows
+        #[cfg(windows)]
+        let bin_name = format!("{}.exe", bin_name);
+
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|p| p.to_path_buf()))
             .unwrap_or_default();
-        Command::new(exe_dir.join(bin_name))
+
+        let mut cmd = Command::new(exe_dir.join(bin_name));
+
+        // Hide console window on Windows
+        #[cfg(windows)]
+        cmd.creation_flags(0x08000000);
+
+        cmd
     }
 }
 
