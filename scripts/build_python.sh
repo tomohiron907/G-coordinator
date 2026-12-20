@@ -49,7 +49,7 @@ fi
 
 echo "==> Installing dependencies"
 uv pip install --python "$PYTHON" \
-  "gcoordinator==1.0.1" \
+  "gcoordinator==1.0.2" \
   "pyinstaller>=6.0"
 
 # ---- Build ----

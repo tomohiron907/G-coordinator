@@ -224,6 +224,11 @@ def cmd_resolve(req):
     except Exception:
         filaments = []
     area = profile.printable_area_gcode()
+    # OrcaSlicer offers a choice of plate only on Bambu Lab printers and on printers whose
+    # profile sets support_multi_bed_types (Plater.cpp); the others use their default plate.
+    from gcoordinator.machines import orca
+    compat = orca.load_index()["machines"].get(profile.compat_name or "", {})
+    multi_bed = compat.get("vendor") == "BBL" or str(profile.machine.get("support_multi_bed_types", "0")) in ("1", "true", "True")
     return {
         "success": True,
         "stdout": cap.text,
@@ -232,7 +237,7 @@ def cmd_resolve(req):
         "base_sources": {k: base.sources[k] for k in base.values},
         "filament_short": _short_filament(resolved.filament_name),
         "filaments": filaments,
-        "bed_types": gc.list_bed_types(),
+        "bed_types": gc.list_bed_types() if multi_bed else [],
         "printable_area": [list(p) for p in area] if area else None,
         "printable_height": profile.printable_height,
         "origin": [resolved.values["x_origin"], resolved.values["y_origin"]],

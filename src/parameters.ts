@@ -129,8 +129,8 @@ function setValue(key: string, value: unknown, rerender = false): void {
 function setPrinter(key: 'machine' | 'filament' | 'bed_type', value: string | undefined): void {
   if (value === undefined || value === '') delete settings[key];
   else settings[key] = value;
-  // A filament belongs to a printer: choose again after changing the printer.
-  if (key === 'machine') delete settings.filament;
+  // A filament and a plate belong to a printer: choose again after changing the printer.
+  if (key === 'machine') { delete settings.filament; delete settings.bed_type; }
   save();
   render();
   refresh();
@@ -198,7 +198,8 @@ function render(): void {
   bed.value = (settings.bed_type as string) ?? '';
   bed.disabled = !resolved;
   bed.addEventListener('change', () => setPrinter('bed_type', bed.value || undefined));
-  printer.append(labeled('Bed', bed, true));
+  // Only printers with several plate types offer a choice (as in OrcaSlicer).
+  if (!resolved || resolved.bed_types.length) printer.append(labeled('Bed', bed, true));
 
   if (resolved) {
     const info = el('div', 'sp-info');

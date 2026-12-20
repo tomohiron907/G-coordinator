@@ -29,6 +29,7 @@ export interface Resolved {
   base_sources: Record<string, string>;
   filament_short: string | null;
   filaments: string[];
+  /** Plate types to choose from; empty when the printer has a single plate (as in OrcaSlicer). */
   bed_types: string[];
   printable_area: [number, number][] | null;
   printable_height: number | null;
