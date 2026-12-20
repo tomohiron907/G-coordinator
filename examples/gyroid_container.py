@@ -13,7 +13,7 @@ def quarter_func(arg):
     return rad
 
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     t = np.linspace(0, 2*np.pi, 200)
     rad = quarter_func(t)
@@ -21,13 +21,13 @@ for height in range(LAYER):
     y = rad * np.sin(t)
     z = np.full_like(x, thickness * (height +1))
     wall = gc.Path(x, y, z)
-    full_object.append(wall)
+    paths.append(wall)
     outer_wall = gc.Transform.offset(wall, 0.4)
-    full_object.append(outer_wall)
+    paths.append(outer_wall)
     
     if height<20:
-        gyroid = gc.gyroid_infill(wall, infill_distance = 2)
-        full_object.append(gyroid)
+        gyroid = gc.Infill.gyroid(wall, spacing=2)
+        paths.append(gyroid)
     
-gc.preview(full_object)
+gc.preview(paths)
 

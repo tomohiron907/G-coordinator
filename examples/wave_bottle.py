@@ -1,6 +1,8 @@
 import numpy as np
 import gcoordinator as gc
 
+# Layers are 1 mm apart (layer_height=1): use a nozzle wide enough for them.
+
 
 LAYER=110
 base_rad = 35
@@ -10,11 +12,11 @@ def wave(x):
     y = np.arccos(np.cos(x + np.pi/2))/np.pi * 2 -1
     return y
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     arg = np.linspace(0, np.pi*2,203)
     amp = 3
-    z = np.linspace(height*1,(height+1)*1,203)
+    z = np.maximum(np.linspace(height*1, (height+1)*1, 203), 1)   # the first round is flat
     rad = base_rad
     off_rad = 8
     
@@ -28,8 +30,8 @@ for height in range(LAYER):
         rad += b * np.sin(a * arg)
     x = rad*np.cos(arg )
     y = rad*np.sin(arg )
-    wave_wall = gc.Path(x, y, z)
-    full_object.append(wave_wall)
+    wave_wall = gc.Path(x, y, z, layer_height=1)
+    paths.append(wave_wall)
     
 
 
@@ -40,10 +42,10 @@ for height in range(LAYER):
         x = rad*np.cos(arg )
         y = rad*np.sin(arg )
         
-        inner_wall = gc.Path(x, y, z)
-        full_object.append(inner_wall)
-        bottom = gc.line_infill(inner_wall, infill_distance = 1, angle = np.pi/4+ np.pi/2 * height)
-        full_object.append(bottom)
+        inner_wall = gc.Path(x, y, z, layer_height=1)
+        paths.append(inner_wall)
+        bottom = gc.Infill.line(inner_wall, spacing=1, angle = np.pi/4+ np.pi/2 * height, layer_height=1)
+        paths.append(bottom)
 
 
-gc.preview(full_object)
+gc.preview(paths)

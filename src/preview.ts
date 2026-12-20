@@ -96,7 +96,11 @@ scene.add(pathGroup);
 let bedGrid: THREE.LineSegments | null = null;
 let bedOutline: THREE.LineSegments | null = null;
 
-export function updateBedSize(bedX: number, bedY: number): void {
+/**
+ * Draw the bed: the printer's printable area (a polygon in G-code coordinates)
+ * with a 10 mm grid inside its bounding box.
+ */
+export function updateBed(area: [number, number][] | null): void {
     if (bedGrid) {
         scene.remove(bedGrid);
         bedGrid.geometry.dispose();
@@ -109,15 +113,19 @@ export function updateBedSize(bedX: number, bedY: number): void {
         (bedOutline.material as THREE.Material).dispose();
         bedOutline = null;
     }
+    const pts: [number, number][] = area && area.length >= 3 ? area : [[0, 0], [220, 0], [220, 220], [0, 220]];
+    const xs = pts.map(p => p[0]);
+    const ys = pts.map(p => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
 
-    // Rectangular grid from (0,0) to (bedX, bedY) — 10mm spacing
     const step = 10;
     const gridPts: number[] = [];
-    for (let y = 0; y <= bedY + 0.001; y += step) {
-        gridPts.push(0, y, 0,  bedX, y, 0);
+    for (let y = Math.ceil(minY / step) * step; y <= maxY + 0.001; y += step) {
+        gridPts.push(minX, y, 0,  maxX, y, 0);
     }
-    for (let x = 0; x <= bedX + 0.001; x += step) {
-        gridPts.push(x, 0, 0,  x, bedY, 0);
+    for (let x = Math.ceil(minX / step) * step; x <= maxX + 0.001; x += step) {
+        gridPts.push(x, minY, 0,  x, maxY, 0);
     }
     const gridGeo = new THREE.BufferGeometry();
     gridGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(gridPts), 3));
@@ -125,18 +133,24 @@ export function updateBedSize(bedX: number, bedY: number): void {
     bedGrid.renderOrder = -1;
     scene.add(bedGrid);
 
-    // Bed boundary outline (brighter)
-    const outlinePts = new Float32Array([
-        0,    0,    0,   bedX, 0,    0,
-        bedX, 0,    0,   bedX, bedY, 0,
-        bedX, bedY, 0,   0,    bedY, 0,
-        0,    bedY, 0,   0,    0,    0,
-    ]);
+    const outline: number[] = [];
+    for (let i = 0; i < pts.length; i++) {
+        const [x0, y0] = pts[i];
+        const [x1, y1] = pts[(i + 1) % pts.length];
+        outline.push(x0, y0, 0,  x1, y1, 0);
+    }
     const outlineGeo = new THREE.BufferGeometry();
-    outlineGeo.setAttribute('position', new THREE.BufferAttribute(outlinePts, 3));
+    outlineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(outline), 3));
     bedOutline = new THREE.LineSegments(outlineGeo, new THREE.LineBasicMaterial({ color: 0x888888, depthWrite: false }));
     bedOutline.renderOrder = -1;
     scene.add(bedOutline);
+
+    // Look at the middle of the bed, keeping the viewing direction.
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    const offset = camera.position.clone().sub(controls.target);
+    controls.target.set(cx, cy, 0);
+    camera.position.set(cx + offset.x, cy + offset.y, offset.z);
+    controls.update();
     scheduleRender();
 }
 
@@ -147,7 +161,7 @@ export function updateOrigin(x: number, y: number): void {
 }
 
 // Initialize with defaults; overridden once settings load
-updateBedSize(220, 220);
+updateBed(null);
 
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.15);
 scene.add(ambientLight);

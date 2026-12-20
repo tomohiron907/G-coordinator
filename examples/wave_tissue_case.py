@@ -6,10 +6,9 @@ import gcoordinator as gc
 LAYER = 400
 layer_hight = 0.5
 
-#1.0mmノズルで計算した高さ
-#1.0mmノズルの場合layer_hightは0.5
-#原点（origin）x=50, y=50
-#速度（speed）print_speed及びtravel_speedは1000
+#1.0mmノズルで計算した高さ（プリンタは1.0mmノズルのものを選ぶ）
+#1.0mmノズルの場合layer_hightは0.5（各Pathのlayer_heightに設定している）
+#速度（speed）print_speed及びtravel_speedは17 mm/s
 #リトラクション有り
 
 #点と点の間をsin波で補間する
@@ -46,7 +45,7 @@ def create_sinusoidal_path(x_points, y_points, num_points=300, amplitude=2, phas
     
     return np.array(result_x), np.array(result_y)
 
-full_object = []
+paths = []
 for height in range(LAYER):
     x_orig = (50,50,48,48,0,0,106,106,58,58,56,56)
     y_orig = (62,67.5,67.5,64,64,0,0,64,64,67.5,67.5,62)
@@ -56,7 +55,7 @@ for height in range(LAYER):
     x, y = create_sinusoidal_path(x_orig, y_orig, phase_shift=phase)
     z = np.full_like(x, (height+1)*layer_hight+1)
     
-    wall = gc.Path(x, y, z)
-    full_object.append(wall)
+    wall = gc.Path(x, y, z, layer_height=layer_hight, print_speed=17, travel_speed=17, retraction=True)
+    paths.append(wall)
 
-gc.preview(full_object)
+gc.preview(paths)

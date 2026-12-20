@@ -24,3 +24,12 @@ export function consoleError(text: string): void {
   output.appendChild(span);
   output.scrollTop = output.scrollHeight;
 }
+
+export function consoleWarn(text: string): void {
+  if (!output || !text) return;
+  const span = document.createElement('span');
+  span.className = 'warn';
+  span.textContent = text + '\n';
+  output.appendChild(span);
+  output.scrollTop = output.scrollHeight;
+}

@@ -174,6 +174,10 @@ html, body {
   color: #f48771;
 }
 
+#console-output .warn {
+  color: #cca700;
+}
+
 /* ---- Center pane internals ---- */
 
 #canvas-container {
@@ -283,37 +287,162 @@ html, body {
 
 /* ---- Right pane internals ---- */
 
-#machine-settings-btn {
-  margin: 8px;
-  padding: 5px 10px;
-  background: #3c3c3c;
-  border: 1px solid #555;
-  border-radius: 3px;
-  color: #ccc;
-  cursor: pointer;
-  font-size: 12px;
-  text-align: left;
-  flex-shrink: 0;
-}
+/* ---- Settings panel ---- */
 
-#machine-settings-btn:hover {
-  background: #4a4a4a;
-}
-
-#tweakpane-container {
+#settings-panel {
   flex: 1;
   overflow-y: auto;
-  padding: 4px;
+  padding: 0 8px 8px;
 }
 
-/* Style Tweakpane to fit our dark theme */
-#tweakpane-container .tp-dfwv {
-  width: 100% !important;
-  border: none !important;
+.sp-group {
+  margin-bottom: 6px;
+  padding: 6px 8px 8px;
+  background: #2a2a2b;
+  border-radius: 4px;
 }
 
-#tweakpane-container {
-  --tp-blade-value-width: 80px;
+.sp-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.sp-row-wide {
+  margin-bottom: 3px;
+}
+
+.sp-row-wide > .sp-label {
+  flex: 0 0 58px;
+}
+
+.sp-row-wide > .sp-input,
+.sp-row-wide > .sp-row-wide {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.sp-row-wide .sp-text {
+  width: 100%;
+}
+
+.sp-label {
+  flex: 1;
+  min-width: 0;
+  color: #aaa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-row.overridden .sp-label {
+  color: #e8e8e8;
+}
+
+.sp-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sp-input {
+  background: #1e1e1e;
+  border: 1px solid #3c3c3c;
+  border-radius: 3px;
+  color: #ccc;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 2px 5px;
+  height: 22px;
+}
+
+.sp-input:focus {
+  outline: none;
+  border-color: #007acc;
+}
+
+.sp-input:disabled {
+  color: #666;
+}
+
+select.sp-input {
+  padding: 0 2px;
+}
+
+.sp-number {
+  width: 68px;
+  text-align: right;
+}
+
+.sp-number.sp-half {
+  width: 52px;
+}
+
+.sp-row:not(.overridden) .sp-number {
+  color: #8a8a8a;
+}
+
+.sp-row.overridden .sp-number {
+  border-color: #3a6ea5;
+  color: #e8e8e8;
+}
+
+.sp-check {
+  accent-color: #0e639c;
+}
+
+.sp-axis {
+  color: #777;
+  font-size: 11px;
+}
+
+.sp-unit {
+  color: #777;
+  font-size: 11px;
+  min-width: 30px;
+}
+
+.sp-reset {
+  background: transparent;
+  border: none;
+  color: #888;
+  cursor: pointer;
+  font-size: 13px;
+  width: 16px;
+  padding: 0;
+}
+
+.sp-reset:hover {
+  color: #ddd;
+}
+
+.sp-info {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #777;
+}
+
+.sp-status {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #999;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sp-status.error {
+  color: #f48771;
 }
 
 #export-gcode-btn {
@@ -338,155 +467,6 @@ html, body {
   border-color: #555;
   color: #666;
   cursor: default;
-}
-
-/* ---- Machine Settings Dialog ---- */
-
-.ms-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ms-overlay[hidden] {
-  display: none;
-}
-
-.ms-dialog-box {
-  background: #252526;
-  border: 1px solid #3c3c3c;
-  border-radius: 6px;
-  width: 480px;
-  max-width: 95vw;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-}
-
-.ms-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  border-bottom: 1px solid #3c3c3c;
-  font-size: 13px;
-  font-weight: 600;
-  color: #ccc;
-  flex-shrink: 0;
-}
-
-.ms-close-btn {
-  background: transparent;
-  border: none;
-  color: #888;
-  cursor: pointer;
-  font-size: 14px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  line-height: 1;
-}
-
-.ms-close-btn:hover {
-  background: #3c3c3c;
-  color: #ccc;
-}
-
-.ms-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 8px 14px;
-}
-
-.ms-section {
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #2d2d2d;
-}
-
-.ms-section:last-child {
-  border-bottom: none;
-  margin-bottom: 0;
-}
-
-.ms-section-title {
-  font-size: 11px;
-  font-weight: 600;
-  color: #888;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 8px;
-}
-
-#ms-tweakpane-container {
-  margin-bottom: 4px;
-}
-
-#ms-tweakpane-container .tp-dfwv {
-  width: 100% !important;
-  border: none !important;
-}
-
-.ms-gcode-editor {
-  width: 100%;
-  height: 100px;
-  background: #1e1e1e;
-  border: 1px solid #3c3c3c;
-  border-radius: 3px;
-  color: #ccc;
-  font-family: 'Fira Code', 'Consolas', monospace;
-  font-size: 11px;
-  line-height: 1.5;
-  padding: 6px 8px;
-  resize: vertical;
-  tab-size: 2;
-}
-
-.ms-gcode-editor:focus {
-  outline: none;
-  border-color: #007acc;
-}
-
-.ms-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 10px 14px;
-  border-top: 1px solid #3c3c3c;
-  flex-shrink: 0;
-}
-
-.ms-btn {
-  padding: 5px 16px;
-  border-radius: 3px;
-  font-size: 12px;
-  cursor: pointer;
-  border: 1px solid transparent;
-}
-
-.ms-btn-cancel {
-  background: #3c3c3c;
-  border-color: #555;
-  color: #ccc;
-}
-
-.ms-btn-cancel:hover {
-  background: #4a4a4a;
-}
-
-.ms-btn-save {
-  background: #0e639c;
-  border-color: #1177bb;
-  color: #fff;
-  font-weight: 500;
-}
-
-.ms-btn-save:hover {
-  background: #1177bb;
 }
 
 /* ---- Scrollbars ---- */

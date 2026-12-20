@@ -69,11 +69,11 @@ In other words, when it comes down to it, there are five main elements that shou
 # Test modeling (cylinder)
 Alright, let's start creating the model using G-coordinator. First, as the simplest model, we will create the walls of a cylinder. Inside the downloaded folder from GitHub, you will find a folder called "Example." Click on the "Open File" button at the top left and open the 'default_cylinder.py' file located inside the 'Example' folder.
 
-The code will be displayed in the editor on the left, and when you press the reload button, it will look like the picture below.
+The code will be displayed in the editor on the left, and when you press the Run button, it will look like the picture below.
 
 ![img6](img/test_modeling.png)
 
-In G-coordinator, the modeling process takes place within the function called `object_modeling()`. As mentioned earlier, what we ultimately want is a list of coordinates. Therefore, we are creating a list that includes the coordinates of the points that the tool should pass through.
+The script is plain Python using the [gcoordinator](https://github.com/tomohiron907/gcoordinator) library (version 1). As mentioned earlier, what we ultimately want is a list of coordinates. Therefore, we are creating a list of the paths the nozzle should go through, and pass it to `gc.preview(paths)` at the end.
 
 
 ```python
@@ -83,16 +83,16 @@ import gcoordinator as gc
 
 LAYER = 100
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     arg = np.linspace(0, 2*np.pi, 100)
     x = 10 * np.cos(arg)
     y = 10 * np.sin(arg)
     z = np.full_like(arg, (height+1) * 0.2)
     wall = gc.Path(x, y, z)
-    full_object.append(wall)
+    paths.append(wall)
 
-gc.preview(full_object)
+gc.preview(paths)
 ```
 
 
@@ -112,56 +112,26 @@ Next, to draw a circle, the function sets up an angle (`argument`) using a numpy
 
 Furthermore, in the code, the endpoint of the path in the nth layer and the starting point of the path in the n+1st layer are automatically connected, allowing for smooth travel between layers.
 
-For each layer, the function appends the path to the `full_object` list and sets `full_object` as the return value. 
+For each layer, the path is appended to the `paths` list, and `gc.preview(paths)` shows it in the app and makes it available for G-code export.
+
+A Path can override print settings for itself only, e.g. `gc.Path(x, y, z, print_speed=30)` or `wall.fan_speed = 50` (speeds in mm/s, fan speed in percent). See the [gcoordinator documentation](https://gcoordinator.readthedocs.io/en/latest/) for infill, transforms and every setting.
 
 # Printing settings
 
-Once modeling is complete, prepare the G-code.
+Once modeling is complete, prepare the G-code in the settings panel on the right.
 
-<img src = "img/print_settings.png" width  = 30%>
+**Printer, filament and bed.** Choose your printer by name (type to search the printers of [OrcaSlicer](https://github.com/SoftFever/OrcaSlicer)'s profiles), then the filament and the bed (plate) type. The bed size, the nozzle diameter, the start/end G-code and the default temperatures, speeds, fan and retraction come from these profiles; they are downloaded the first time a printer is used, so the first use needs an internet connection.
 
-At the current stage, the available printing settings are limited to the essential parameters. As the names suggest, `nozzle_diameter` refers to the diameter of the nozzle, and `layer_height` corresponds to the height of each layer.
+**Values.** Every other value shows what the presets give, in grey. Change a value to use your own (it turns white and a ↺ button appears to go back to the preset). Only the changed values are saved, so the rest keeps following the printer and filament you choose. Units are mm, mm/s and °C; the fan speed is in percent. A value set on a Path in the code always wins over the panel.
 
-If you click on the "Machine Settings" button at the top, a window will appear where you can adjust the hardware settings of the 3D printer.
+**Origin.** In G-coordinator, (0, 0) in the code is the center of the bed, to keep the modeling formulas simple. For a 180 mm × 180 mm bed, (10, -20) in the code is printed at (100, 70). The Origin fields move (0, 0) elsewhere on the bed.
 
-<img src = "img/machine_settings.png" width  = 30%>
-
- In this section, you have the option to select the kinematics for your 3D printer. Generally, for most printers, you would choose the "Cartesian" option, which supports the three axes (x, y, z).
-
-However, there are additional options available to support specific types of 3D printers:
-
-1. "Nozzle Tilt": This option is for printers that have a robotic arm or a hexapod-like structure and require G-code specifically designed for these types of printers.
-
-2. "Bed Tilt": This option is for printers with a bed that can tilt, similar to a machining center.
-
-3. "Bed Rotate": This option is for printers with a rotating bed.
-
-These options cater to printers with specialized kinematics beyond the standard Cartesian configuration.
-
-One important thing to note is the "Origin" setting. In most standard 3D printers, the origin is set at the front-left corner of the bed. However, in G-coordinator, the origin is set at the center of the bed to simplify the mathematical expressions used in modeling.
-<br>
-For example, if your printer bed is 210mm x 210mm in size, the origin is set at the center, which is 105mm in both the X and Y directions.
-<br>
-In G-coordinator, coordinates entered as (10, -20) would be converted and recorded as (115, 85) in the actual G-code, considering the shifted origin.
-
-Another setting available is the "Speed" option. The default value represents the print speed when no specific speed is set. However, if you specify the speed in detail within the editor, that value will take precedence.
-
-The same applies to the "Extrusion Multiplier" option. If you define a specific value within the editor, it will override the default setting.
-
-In the "Travel Option" section, you can configure options for retraction and Z-hop during travel movements.
-
-The "Extrusion Multiplier" setting allows you to determine a coefficient to scale the extrusion amount (E value).
+**Start/end G-code and other printers.** The start and end G-code come from the printer's profile. To replace them, or to use a printer OrcaSlicer does not know (e.g. a self-built one), put `start_gcode.txt`, `end_gcode.txt` and/or `machine.json` in gcoordinator's configuration folder (`~/.config/gcoordinator/machines/<printer name>/`, `%APPDATA%\gcoordinator\machines\<printer name>\` on Windows), as described in the [gcoordinator README](https://github.com/tomohiron907/gcoordinator#choosing-the-printer-filament-and-bed-type). Printers defined there appear in the printer list.
 
 # Export G-code
-When ready, press the Gcode Export button.
+When ready, press the "Export G-code" button and choose where to save. A name ending in `.gcode.3mf` writes a Bambu Lab print file, to send with Bambu Connect.
 
-<img src = "img/gcode_export_window.png" width  = 50%>
-
-In this window, only the first 1000 lines of the generated G-code are displayed. However, when you click the "Save" button, the entire G-code will be saved.
-<br>
-<br>
-When saving the G-code, make sure to enter the name with the extension. The format should be "{name}.gcode" for proper file saving.
-
+Before writing, the G-code is checked: the console shows the size, the number of layers, the print time and the filament used, with warnings about lines printed in the air, lines that would hit the print, or layers too thick or too thin. Nothing is written when a point is outside what the printer can reach.
 
 <br>
 
@@ -294,13 +264,13 @@ https://www.youtube.com/watch?v=LqZGno-BWG0
 では，いよいよ，G-coordinatorで造形をしていきましょう．まずは，最も簡単なモデルとして，円柱の壁を作ります．
 githubからダウンロードしたフォルダの中に，Exampleというフォルダがあります．左上のopen fileを押してexampleの中の’default_cylinder.py'を開いてください．
 
-左のエディタにコードが表示され，reloadボタンを押すと，以下の写真のようになります．
+左のエディタにコードが表示され，Runボタンを押すと，以下の写真のようになります．
 
 ![img6](img/test_modeling.png)
 
 <br>
 
-G-coordinator では，object_modeling()という関数の中でモデリングを行います．先ほど述べた通り，最終的に欲しいものは，座標のリストです．なので，通るべき点の座標を含んだlistを作成しています．
+G-coordinatorのコードは，[gcoordinator](https://github.com/tomohiron907/gcoordinator)ライブラリ（バージョン1）を使う普通のPythonです．先ほど述べた通り，最終的に欲しいものは，座標のリストです．なので，ノズルが通るPathのリストを作成し，最後に`gc.preview(paths)`に渡しています．
 
 
 
@@ -313,16 +283,16 @@ import gcoordinator as gc
 
 LAYER = 100
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     arg = np.linspace(0, 2*np.pi, 100)
     x = 10 * np.cos(arg)
     y = 10 * np.sin(arg)
     z = np.full_like(arg, (height+1) * 0.2)
     wall = gc.Path(x, y, z)
-    full_object.append(wall)
+    paths.append(wall)
 
-gc.preview(full_object)
+gc.preview(paths)
 ```
 <br>
 
@@ -352,55 +322,29 @@ y座標は，
 
 <br>
 なお，n段目のPathの終点とn+1段目のPathの始点とは，自動でトラベルするようになっています．
-そして，各レイヤーごとに，full_objectのlist にPathを追加し，full_objectを返り値として設定しています．
+そして，各レイヤーごとに，pathsのlistにPathを追加し，`gc.preview(paths)`でアプリに表示し，G-codeを出力できるようにしています．
+
+Pathごとに印刷設定を上書きすることもできます（`gc.Path(x, y, z, print_speed=30)`や`wall.fan_speed = 50`．速度はmm/s，ファンは%）．インフィルや変形，設定の一覧は[gcoordinatorのドキュメント](https://gcoordinator.readthedocs.io/ja/latest/)を参照してください．
 
 <br>
 
 # 印刷設定
 
-造形が完了すれば，G-codeの準備をします．
+造形が完了すれば，右側の設定パネルでG-codeの準備をします．
 
-<img src = "img/print_settings.png" width  = 30%>
+**プリンタ，フィラメント，ベッド．** プリンタを名前で選びます（入力すると[OrcaSlicer](https://github.com/SoftFever/OrcaSlicer)のプロファイルにあるプリンタから検索できます）．続いてフィラメントとベッド（プレート）の種類を選びます．ベッドサイズ，ノズル径，start/end G-code，温度・速度・ファン・リトラクションの既定値はこれらのプロファイルから取得されます．プロファイルはそのプリンタを初めて使うときにダウンロードするので，初回はインターネット接続が必要です．
 
-現段階では，そこまで，複雑な印刷設定ができないです．最低限の設定項目のみです．
-読んで字のごとくですが，nozzle_daimeterはノズル径，layer_heightはレイヤーの高さです．
+**各値．** その他の値には，プリセットの値が灰色で表示されています．値を変えるとその値が使われ（白く表示され，プリセットに戻す↺ボタンが出ます），変えた値だけが保存されます．変えていない値は，選んだプリンタとフィラメントに従います．単位はmm，mm/s，℃で，ファンは%です．コードでPathに設定した値は，常にパネルより優先されます．
 
-一番上のmachine settingsのボタンを押すと，3Dプリンタのハードウェア設定のウィンドウが出てきます．
+**原点（Origin）．** G-coordinatorでは，造形の数式を簡単に書くために，コード上の(0, 0)をベッドの中央にしています．180mm×180mmのベッドなら，コード上の(10, -20)はG-code上で(100, 70)になります．Originの欄で(0, 0)をベッド上の別の位置に移せます．
 
-<br>
-<img src = "img/machine_settings.png" width  = 30%>
-
-ここでは，kinematicsを選択することが可能です．一般的には3軸x, y, zのCartesianの項目を選択してください．ここでは，他に，
-- ロボットアーム型やHexaといった3Dプリンタ用のGcodeをサポートするために，Nozzle Tilt
-- マシニングセンタのようなベッドが傾く3Dプリンタ用にBed Tilt
-- ベッドが回転する3Dプリンタに用にBed Rotate
-
-がサポートされています。
-
-<br>
-少し注意の必要なのは，Origin の項目です．一般の3Dプリンタでは，原点をベッドの左手前に設定していますが，G-coordinatorでは，造形の数式を簡単に書くために，原点をベッドの中央に設定しています．
-自分の今使用している3Dプリンタのベッドが210mm×210mmなので，その中心の105mm を原点と設定しています．
-
-<br>
-G-coordinator上で(10,-20)の座標が，G-code上では(115, 85)に変換されて記録されるイメージです．
-
-<br>
-他には，スピードの項目も設けています．ここでのプリントスピードは，何も設定しなかった場合のデフォルト値であり，エディタで細かくスピードを指定した場合には，そちらが優先されます．これは，一番下の項目のExtrusion_multiplierでも同様です．
-
-<br>
-travel_optionでは，リトラクションの有無とｚホップの設定が可能です．
-
-<br>
-extrusion_multiplier では，押し出し量（E値）に掛ける係数を決定できます．
-
+**start/end G-codeとその他のプリンタ．** start/end G-codeはプリンタのプロファイルから取得されます．差し替えたいときや，OrcaSlicerにないプリンタ（自作機など）を使うときは，gcoordinatorの設定フォルダ（`~/.config/gcoordinator/machines/<プリンタ名>/`，Windowsでは`%APPDATA%\gcoordinator\machines\<プリンタ名>\`）に`start_gcode.txt`，`end_gcode.txt`，`machine.json`を置きます．詳しくは[gcoordinatorのREADME](https://github.com/tomohiron907/gcoordinator#プリンタフィラメントベッドの指定)を参照してください．そこで定義したプリンタはプリンタの一覧に出てきます．
 
 # G-codeの出力
 
-準備が整ったら，Export Gcodeボタンを押してください
+準備が整ったら，「Export G-code」ボタンを押して保存先を選んでください．名前を`.gcode.3mf`で終えると，Bambu Connectで送れるBambu Labの印刷ファイルになります．
 
-<img src = "img/gcode_export_window.png" width  = 50%>
-
-このウィンドウでは，G-code作成したG-codeの最初の１０００行だけが表示されています。もちろん，保存ボタンを押して保存されるのはG-code全体です．また，Gーcodeを保存するときに，名前は，{名前}.gcodeと、拡張子まで入力する必要があります。
+書き出す前にG-codeを確認し，コンソールに大きさ，レイヤー数，印刷時間，フィラメント量と，宙に浮いた線・造形物にぶつかる線・厚すぎる/薄すぎる層の警告を表示します．プリンタの届かない位置に点があるときは，何も書き出しません．
 
 <br>
 

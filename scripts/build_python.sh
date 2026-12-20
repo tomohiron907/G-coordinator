@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build PyInstaller sidecar binaries for G-coordinator.
+# Build the PyInstaller sidecar binary of G-coordinator (python/sidecar.py).
 # Run from the repository root: bash scripts/build_python.sh
 set -euo pipefail
 
@@ -49,54 +49,38 @@ fi
 
 echo "==> Installing dependencies"
 uv pip install --python "$PYTHON" \
-  "gcoordinator==0.0.24" \
-  "pyinstaller>=6.0" \
-  "numpy" \
-  "contourpy" \
-  "msgpack"
+  "gcoordinator==1.0.1" \
+  "pyinstaller>=6.0"
 
-# ---- Helper: run PyInstaller ----
-build_binary() {
-  local script="$1"
-  local name="$2"
+# ---- Build ----
+# gcoordinator ships data files (the OrcaSlicer printer index, the browser viewer,
+# the guide) that PyInstaller does not find by itself: --collect-all takes them.
+# Numpy and the other dependencies are imported by the user's scripts at run time,
+# so they must be bundled even when sidecar.py does not import them directly.
+NAME="gcoord-sidecar"
+echo "==> Building $NAME from python/sidecar.py"
 
-  echo "==> Building $name from python/$script"
+"$PYTHON" -m PyInstaller \
+  --onefile \
+  --noconfirm \
+  --distpath dist-pyinstaller \
+  --workpath build-pyinstaller \
+  --specpath build-pyinstaller \
+  --name "$NAME-$TRIPLE" \
+  --collect-all gcoordinator \
+  --hidden-import numpy \
+  --hidden-import contourpy \
+  --hidden-import msgpack \
+  python/sidecar.py
 
-  "$PYTHON" -m PyInstaller \
-    --onefile \
-    --noconfirm \
-    --distpath dist-pyinstaller \
-    --workpath build-pyinstaller \
-    --name "$name-$TRIPLE" \
-    --hidden-import gcoordinator \
-    --hidden-import gcoordinator.path_generator \
-    --hidden-import gcoordinator.gcode_generator \
-    --hidden-import gcoordinator.gui_export \
-    --hidden-import gcoordinator.preview \
-    --hidden-import gcoordinator.settings \
-    --hidden-import numpy \
-    --hidden-import numpy.core \
-    --hidden-import contourpy \
-    --hidden-import msgpack \
-    "python/$script"
-}
-
-# ---- Build all scripts ----
-build_binary "runner.py"          "runner"
-build_binary "gcode_gen.py"       "gcode-gen"
-build_binary "completion_data.py" "completion-data"
-
-# ---- Copy to src-tauri/binaries/ ----
 mkdir -p "$BINARIES_DIR"
-cp "dist-pyinstaller/runner-$TRIPLE"           "$BINARIES_DIR/runner-$TRIPLE"
-cp "dist-pyinstaller/gcode-gen-$TRIPLE"        "$BINARIES_DIR/gcode-gen-$TRIPLE"
-cp "dist-pyinstaller/completion-data-$TRIPLE"  "$BINARIES_DIR/completion-data-$TRIPLE"
-
-# Mark binaries executable (no-op on Windows, required on macOS/Linux)
-chmod +x "$BINARIES_DIR/runner-$TRIPLE"
-chmod +x "$BINARIES_DIR/gcode-gen-$TRIPLE"
-chmod +x "$BINARIES_DIR/completion-data-$TRIPLE"
+EXT=""
+if [[ "$OS" == MINGW* || "$OS" == CYGWIN* || "$OS" == MSYS* ]]; then
+  EXT=".exe"
+fi
+cp "dist-pyinstaller/$NAME-$TRIPLE$EXT" "$BINARIES_DIR/$NAME-$TRIPLE$EXT"
+chmod +x "$BINARIES_DIR/$NAME-$TRIPLE$EXT"
 
 echo ""
-echo "==> Done. Binaries written to $BINARIES_DIR/"
+echo "==> Done. Binary written to $BINARIES_DIR/"
 ls -lh "$BINARIES_DIR/"
