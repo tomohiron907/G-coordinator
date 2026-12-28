@@ -18,7 +18,7 @@ def quarter_func(arg, L):
 
 
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     t = np.linspace(0, 2*np.pi, 200)
     rad = quarter_func(t, 40)
@@ -26,24 +26,23 @@ for height in range(LAYER):
     y = rad * np.sin(t)
     z = np.full_like(x, thickness * (height +1))
     wall = gc.Path(x, y, z)
-    full_object.append(wall)
+    paths.append(wall)
     outer_wall = gc.Transform.offset(wall, 0.4)
-    full_object.append(outer_wall)
+    paths.append(outer_wall)
     
     if height<6:
         x = 4.4 * np.cos(t)
         y = 4.4 * np.sin(t)
         z = np.full_like(x, thickness * (height +1))
         hole = gc.Path(x, y, z)
-        full_object.append(hole)
+        paths.append(hole)
         inner_hole = gc.Transform.offset(hole, -0.4)
-        full_object.append(inner_hole)
+        paths.append(inner_hole)
         
-        contour = gc.PathList([wall, hole])
-        infill = gc.line_infill(contour, infill_distance = 0.5, angle = np.pi/4 + np.pi/2*height)
-        infill.z_hop = True
-        infill.retraction = True
-        full_object.append(infill)
+        contour = [wall, hole]
+        infill = gc.Infill.line(contour, spacing=0.5, angle=np.pi/4 + np.pi/2*height,
+                                z_hop=True, retraction=True)
+        paths.append(infill)
     elif height>=6 and height<57:
         
         t = np.linspace(0, 2*np.pi, 1000)
@@ -55,7 +54,7 @@ for height in range(LAYER):
         y = rad * np.sin(t)
         z = np.full_like(x, thickness * (height +1))
         scale = gc.Path(x, y, z)
-        full_object.append(scale)
+        paths.append(scale)
         
         
         t = np.linspace(0, 2*np.pi, 200)
@@ -65,13 +64,13 @@ for height in range(LAYER):
         y = rad * np.sin(t)
         z = np.full_like(x, thickness * (height +1))
         wall = gc.Path(x, y, z)
-        full_object.append(wall)
+        paths.append(wall)
         outer_wall = gc.Transform.offset(wall, 0.4)
-        full_object.append(outer_wall)
+        paths.append(outer_wall)
         outer_wall = gc.Transform.offset(outer_wall, 0.4)
-        full_object.append(outer_wall)
+        paths.append(outer_wall)
         
-gc.preview(full_object)
+gc.preview(paths)
         
     
 

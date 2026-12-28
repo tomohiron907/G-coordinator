@@ -9,14 +9,14 @@ def function(height ,i):
     return value
 
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     t = np.linspace(0,1,200)
     x = t*100-50
     y = [-6*math.floor( abs(1.05 * math.sin(i * 2 * np.pi * 20))) + function(height,i) for i in t]
     z = np.full_like(t, height*0.2+0.2)
     layer = gc.Path(x, y, z)
-    full_object.append(layer)
+    paths.append(layer)
 
     
     t = np.linspace(0,1,200)
@@ -24,9 +24,9 @@ for height in range(LAYER):
     y=[0.4+function(height,i) for i in t]
     z = np.full_like(t, height*0.2+0.2)
     wall = gc.Path(x, y, z)
-    full_object.append(wall)
+    paths.append(wall)
     wall_2 = gc.Transform.offset(wall, -0.4)
-    full_object.append(wall_2)
+    paths.append(wall_2)
         
-gc.preview(full_object)
+gc.preview(paths)
 

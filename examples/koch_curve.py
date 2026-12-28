@@ -30,7 +30,7 @@ arg = np.pi/5
 LAYER = int(R / 0.2 * np.cos(arg))
 
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     x_coords = np.array([0])
     y_coords = np.array([0])
@@ -46,15 +46,14 @@ for height in range(LAYER):
     z = np.full_like(x_coords, height*0.2 + 0.2)
     wall = gc.Path(x_coords, y_coords, z)
     wall = gc.Transform.move(wall, -initial_length/2, -initial_length/2*np.sqrt(3)*1/3)
-    wall = gc.Transform.rotate_xy(wall, -height/LAYER * np.pi/2)
-    full_object.append(wall)
+    wall = gc.Transform.rotate(wall, height/LAYER * np.pi/2)
+    paths.append(wall)
 
     if height<3:
-        infill = gc.line_infill(wall, infill_distance = 1, angle=height*np.pi/2 + np.pi/4)
-        infill.z_hop = True
-        infill.retraction = True
-        full_object.append(infill)
+        infill = gc.Infill.line(wall, spacing=1, angle=height*np.pi/2 + np.pi/4,
+                                z_hop=True, retraction=True)
+        paths.append(infill)
     
-gc.preview(full_object)
+gc.preview(paths)
     
 

@@ -23,43 +23,32 @@ fn workspace_root() -> PathBuf {
     }
 }
 
-fn make_python_cmd(app: &AppHandle, script: &str) -> Command {
+fn make_sidecar_cmd(app: &AppHandle) -> Command {
     #[cfg(debug_assertions)]
     {
         let _ = app;
         let root = workspace_root();
 
-        // Use platform-specific Python paths
         #[cfg(windows)]
         let python = root.join(".venv").join("Scripts").join("python.exe");
-
         #[cfg(not(windows))]
         let python = root.join(".venv").join("bin").join("python3");
 
         let mut cmd = Command::new(python);
-        cmd.arg(root.join("python").join(script));
-
-        // Hide console window on Windows
+        cmd.arg(root.join("python").join("sidecar.py"));
         #[cfg(windows)]
-        cmd.creation_flags(0x08000000);
-
+        cmd.creation_flags(0x08000000); // no console window
         cmd
     }
     #[cfg(not(debug_assertions))]
     {
         let _ = app;
-        // Tauri places externalBin in Contents/MacOS/ (same dir as main exe)
-        // and strips the triple suffix during bundling.
-        let bin_name = match script {
-            "runner.py" => "runner",
-            "gcode_gen.py" => "gcode-gen",
-            "completion_data.py" => "completion-data",
-            other => other.trim_end_matches(".py"),
-        };
-
-        // Add .exe extension on Windows
+        // Tauri places externalBin next to the main executable and strips the
+        // target-triple suffix when bundling.
         #[cfg(windows)]
-        let bin_name = format!("{}.exe", bin_name);
+        let bin_name = "gcoord-sidecar.exe";
+        #[cfg(not(windows))]
+        let bin_name = "gcoord-sidecar";
 
         let exe_dir = std::env::current_exe()
             .ok()
@@ -67,11 +56,8 @@ fn make_python_cmd(app: &AppHandle, script: &str) -> Command {
             .unwrap_or_default();
 
         let mut cmd = Command::new(exe_dir.join(bin_name));
-
-        // Hide console window on Windows
         #[cfg(windows)]
-        cmd.creation_flags(0x08000000);
-
+        cmd.creation_flags(0x08000000); // no console window
         cmd
     }
 }
@@ -82,7 +68,7 @@ fn run_subprocess(mut cmd: Command, input: &str) -> Result<Value, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Failed to spawn subprocess: {e}"))?;
+        .map_err(|e| format!("Failed to start Python: {e}"))?;
 
     if let Some(mut stdin) = child.stdin.take() {
         stdin
@@ -94,20 +80,30 @@ fn run_subprocess(mut cmd: Command, input: &str) -> Result<Value, String> {
         .wait_with_output()
         .map_err(|e| format!("Subprocess wait failed: {e}"))?;
 
-    if output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        serde_json::from_str(stdout.trim())
-            .map_err(|e| format!("JSON parse error: {e}\nstdout: {stdout}"))
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        Err(format!(
-            "Subprocess exited with {}\nstderr: {}",
-            output.status, stderr
-        ))
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    // The sidecar prints one JSON line last; anything before it is stray output.
+    let last_line = stdout.trim().lines().last().unwrap_or("");
+    match serde_json::from_str(last_line) {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            Err(format!(
+                "Python exited with {} ({e})\nstdout: {stdout}\nstderr: {stderr}",
+                output.status
+            ))
+        }
     }
 }
 
-// ---- Settings helpers ----
+// ---- Settings ----
+//
+// settings.json holds only what the user chose or changed, in the flat format of
+// gcoordinator 1.x: {"machine": "...", "filament": "...", "print_speed": 40, ...}.
+// Everything else comes from the printer / filament presets.
+
+const DEFAULT_SETTINGS: &str = r#"{
+    "machine": "Bambu Lab A1 mini 0.4 nozzle"
+}"#;
 
 fn settings_path(app: &AppHandle) -> PathBuf {
     app.path()
@@ -116,76 +112,14 @@ fn settings_path(app: &AppHandle) -> PathBuf {
         .join("settings.json")
 }
 
-fn default_settings_path(app: &AppHandle) -> PathBuf {
-    app.path()
-        .resource_dir()
-        .unwrap_or_else(|_| workspace_root().join("src"))
-        .join("settings")
-        .join("settings.json")
-}
-
-// ---- G-code helpers ----
-
-fn gcode_user_path(app: &AppHandle, name: &str) -> PathBuf {
-    app.path()
-        .app_config_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join(name)
-}
-
-fn gcode_default_path(app: &AppHandle, name: &str) -> PathBuf {
-    app.path()
-        .resource_dir()
-        .unwrap_or_else(|_| workspace_root().join("src"))
-        .join("settings")
-        .join(name)
-}
-
-fn read_gcode(app: &AppHandle, name: &str) -> String {
-    let user_path = gcode_user_path(app, name);
-    if user_path.exists() {
-        std::fs::read_to_string(user_path).unwrap_or_default()
-    } else {
-        std::fs::read_to_string(gcode_default_path(app, name)).unwrap_or_default()
-    }
-}
-
 // ---- Tauri commands ----
 
+/// Send one request to the Python sidecar (see python/sidecar.py for the commands).
 #[tauri::command]
-async fn run_script(
-    code: String,
-    settings: Value,
-    app: AppHandle,
-) -> Result<Value, String> {
-    let input = serde_json::json!({ "code": code, "settings": settings });
-    let input_str = input.to_string();
-
-    let cmd = make_python_cmd(&app, "runner.py");
-    tokio::task::spawn_blocking(move || run_subprocess(cmd, &input_str))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-async fn export_gcode(
-    pickle_b64: String,
-    settings: Value,
-    app: AppHandle,
-) -> Result<Value, String> {
-    let start_gcode = read_gcode(&app, "start_gcode.txt");
-    let end_gcode   = read_gcode(&app, "end_gcode.txt");
-
-    let input = serde_json::json!({
-        "pickle_b64": pickle_b64,
-        "settings":   settings,
-        "start_gcode": start_gcode,
-        "end_gcode":   end_gcode,
-    });
-    let input_str = input.to_string();
-    let cmd = make_python_cmd(&app, "gcode_gen.py");
-
-    tokio::task::spawn_blocking(move || run_subprocess(cmd, &input_str))
+async fn sidecar(request: Value, app: AppHandle) -> Result<Value, String> {
+    let input = request.to_string();
+    let cmd = make_sidecar_cmd(&app);
+    tokio::task::spawn_blocking(move || run_subprocess(cmd, &input))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -196,21 +130,21 @@ fn get_settings(app: AppHandle) -> Result<Value, String> {
     if path.exists() {
         let raw = std::fs::read_to_string(&path)
             .map_err(|e| format!("Failed to read settings: {e}"))?;
-        serde_json::from_str(&raw).map_err(|e| format!("Invalid settings JSON: {e}"))
-    } else {
-        // Fall back to bundled default
-        let default = default_settings_path(&app);
-        let raw = std::fs::read_to_string(&default)
-            .map_err(|e| format!("Failed to read default settings: {e}"))?;
         let parsed: Value =
-            serde_json::from_str(&raw).map_err(|e| format!("Invalid default settings: {e}"))?;
-        // Persist it
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).ok();
+            serde_json::from_str(&raw).map_err(|e| format!("Invalid settings JSON: {e}"))?;
+        // Settings of G-coordinator 3.x (gcoordinator 0.x: nested, mm/min, fan 0-255)
+        // do not carry over: keep a copy and start from the printer presets.
+        if parsed.get("Print").is_none() && parsed.get("Hardware").is_none() {
+            return Ok(parsed);
         }
-        std::fs::write(&path, &raw).ok();
-        Ok(parsed)
+        std::fs::rename(&path, path.with_file_name("settings.v3.json")).ok();
     }
+    let parsed: Value = serde_json::from_str(DEFAULT_SETTINGS).map_err(|e| e.to_string())?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).ok();
+    }
+    std::fs::write(&path, DEFAULT_SETTINGS).ok();
+    Ok(parsed)
 }
 
 #[tauri::command]
@@ -223,28 +157,6 @@ fn save_settings(settings: Value, app: AppHandle) -> Result<(), String> {
     let raw = serde_json::to_string_pretty(&settings)
         .map_err(|e| format!("Failed to serialize settings: {e}"))?;
     std::fs::write(&path, raw).map_err(|e| format!("Failed to write settings: {e}"))
-}
-
-#[tauri::command]
-fn get_gcode_texts(app: AppHandle) -> Result<Value, String> {
-    Ok(serde_json::json!({
-        "start_gcode": read_gcode(&app, "start_gcode.txt"),
-        "end_gcode":   read_gcode(&app, "end_gcode.txt"),
-    }))
-}
-
-#[tauri::command]
-fn save_gcode_texts(start_gcode: String, end_gcode: String, app: AppHandle) -> Result<(), String> {
-    let config_dir = app.path()
-        .app_config_dir()
-        .map_err(|e| format!("Failed to get config dir: {e}"))?;
-    std::fs::create_dir_all(&config_dir)
-        .map_err(|e| format!("Failed to create config dir: {e}"))?;
-    std::fs::write(config_dir.join("start_gcode.txt"), start_gcode)
-        .map_err(|e| format!("Failed to write start_gcode.txt: {e}"))?;
-    std::fs::write(config_dir.join("end_gcode.txt"), end_gcode)
-        .map_err(|e| format!("Failed to write end_gcode.txt: {e}"))?;
-    Ok(())
 }
 
 /// Sample scripts: the repo's `examples/` in dev, the bundled copy in release.
@@ -322,32 +234,24 @@ async fn save_script_dialog(code: String, app: AppHandle) -> Result<Option<Strin
     }
 }
 
+/// Ask where to save the G-code. A name ending in .gcode.3mf makes a Bambu Lab
+/// print file; the sidecar writes the file.
 #[tauri::command]
-async fn get_completion_data(app: AppHandle) -> Result<Value, String> {
-    let cmd = make_python_cmd(&app, "completion_data.py");
-    tokio::task::spawn_blocking(move || run_subprocess(cmd, ""))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-async fn save_gcode_dialog(gcode: String, app: AppHandle) -> Result<Option<String>, String> {
+async fn gcode_save_path(default_name: String, app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
 
     let path = app
         .dialog()
         .file()
-        .add_filter("G-code", &["gcode", "g"])
-        .set_file_name("output.gcode")
+        .add_filter("G-code", &["gcode"])
+        .add_filter("Bambu Lab print file (.gcode.3mf)", &["3mf"])
+        .set_file_name(&default_name)
         .blocking_save_file();
 
     match path {
         Some(fp) => {
             let p = fp.into_path().map_err(|e| format!("Invalid path: {e}"))?;
-            let path_str = p.to_string_lossy().to_string();
-            std::fs::write(&p, gcode)
-                .map_err(|e| format!("Failed to write G-code: {e}"))?;
-            Ok(Some(path_str))
+            Ok(Some(p.to_string_lossy().to_string()))
         }
         None => Ok(None),
     }
@@ -375,8 +279,6 @@ fn build_menu<R: tauri::Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &item("save_as", "Save As…", Some("CmdOrCtrl+Shift+S"))?,
             &PredefinedMenuItem::separator(app)?,
             &item("export_gcode", "Export G-code…", Some("CmdOrCtrl+Shift+E"))?,
-            &PredefinedMenuItem::separator(app)?,
-            &item("machine_settings", "Machine Settings…", Some("CmdOrCtrl+,"))?,
             #[cfg(not(target_os = "macos"))]
             &PredefinedMenuItem::separator(app)?,
             #[cfg(not(target_os = "macos"))]
@@ -459,17 +361,13 @@ pub fn run() {
             let _ = app.emit("menu", event.id().as_ref());
         })
         .invoke_handler(tauri::generate_handler![
-            run_script,
-            export_gcode,
+            sidecar,
             get_settings,
             save_settings,
             open_file,
             save_script,
             save_script_dialog,
-            save_gcode_dialog,
-            get_gcode_texts,
-            save_gcode_texts,
-            get_completion_data,
+            gcode_save_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

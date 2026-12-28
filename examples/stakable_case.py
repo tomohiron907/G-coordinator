@@ -13,7 +13,7 @@ def quarter_func(arg):
     rad = L * (np.cos(arg)**a + np.sin(arg)**a)**(-1/a)
     return rad
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     t = np.linspace(0, 2*np.pi, 200)
     rad = quarter_func(t)
@@ -24,28 +24,27 @@ for height in range(LAYER):
     
     if height>depth:
         wall = gc.Transform.offset(wall, nozzle*4)
-    full_object.append(wall)
+    paths.append(wall)
     
     for i in range(2):
         inner_wall = gc.Transform.offset(wall, -nozzle*(i+1))
-        full_object.append(inner_wall)
+        paths.append(inner_wall)
         
     if height == depth or height == depth-1:
         offset = wall
         for i in range(4):
             offset = gc.Transform.offset(offset, nozzle)
-            full_object.append(offset)
+            paths.append(offset)
             
     if height <2:
         infill_wall = gc.Transform.offset(inner_wall, -nozzle)
         infill_wall.z_hop = True
         infill_wall.retraction = True
-        bottom  = gc.line_infill(infill_wall, infill_distance = 2*nozzle, angle = np.pi/4 + np.pi/2*height)
-        bottom.z_hop = True
-        bottom.retraction = True
-        full_object.append(infill_wall)
-        full_object.append(bottom)
+        bottom = gc.Infill.line(infill_wall, spacing=2*nozzle, angle=np.pi/4 + np.pi/2*height,
+                                z_hop=True, retraction=True)
+        paths.append(infill_wall)
+        paths.append(bottom)
     
 
-gc.preview(full_object)
+gc.preview(paths)
 

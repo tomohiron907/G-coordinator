@@ -28,10 +28,10 @@ def draw_hilbert_curve(length, depth, height):
     hilbert = gc.Path(x, y, z)
     return hilbert
 
-full_object=[]
+paths=[]
 for height in range(10):
-    hilbert = draw_hilbert_curve(200, 6, height * 0.2)
+    hilbert = draw_hilbert_curve(200, 6, height)
     hilbert = gc.Transform.move(hilbert, -100, -100)
-    full_object.append(hilbert)
+    paths.append(hilbert)
 
-gc.preview(full_object)
+gc.preview(paths)

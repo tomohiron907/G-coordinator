@@ -18,7 +18,7 @@ def line(x_pos, y_pos, a):
         return x-100, y-100
 
 
-full_object=[]
+paths=[]
 random_slope = [[  bool(random.getrandbits(1))   for j in range(20)] for j in range(20)]
 for height in range(LAYER):
     for i in range(20):
@@ -27,7 +27,7 @@ for height in range(LAYER):
             x, y = line(i, j, a)
             z = np.full_like(x, (height+1)*thickness+1)
             seg = gc.Path(x, y, z)
-            full_object.append(seg)
+            paths.append(seg)
 
 
-gc.preview(full_object)
+gc.preview(paths)

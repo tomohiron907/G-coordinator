@@ -16,7 +16,7 @@ def print_polar(arg, rad, height):
     return layer
     
 
-full_object=[]
+paths=[]
 R = 50
 layer_thick = 0.2
 for height in range(LAYER):
@@ -24,15 +24,15 @@ for height in range(LAYER):
     rad = np.sqrt(R**2 - (height * layer_thick-35)**2)
     rad += 3 * np.floor(1.05 * abs( np.sin(arg * 50)))
     wall = print_polar(arg, rad, height)
-    full_object.append(wall)
+    paths.append(wall)
     
 for height in range(400, 426):
     arg = np.linspace(0, np.pi*2,401)
     rad = np.sqrt(R**2 - (399 * layer_thick-35)**2)
     top_wall = print_polar(arg, rad, height)
-    full_object.append(top_wall)
-    full_object.append(gc.Transform.offset(top_wall, -0.4))
+    paths.append(top_wall)
+    paths.append(gc.Transform.offset(top_wall, -0.4))
 
 
         
-gc.preview(full_object)
+gc.preview(paths)

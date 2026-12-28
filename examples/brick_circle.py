@@ -25,7 +25,7 @@ def brick(center):
     
     return wall
     
-full_object=[]
+paths=[]
 for height in range(LAYER):
     if height%50<25:
         phase = 0
@@ -40,13 +40,13 @@ for height in range(LAYER):
     for i in range(N):
         center = [x[i], y[i], z[i]]
         wall = brick(center)
-        full_object.append(wall)
+        paths.append(wall)
     
     if height<4:
         circle = gc.Path(x, y, z)
         circle = gc.Transform.offset(circle, -3)   
-        infill = gc.line_infill(circle, infill_distance=1, angle=np.pi/4+np.pi/2*height)
-        full_object.append(infill)
+        infill = gc.Infill.line(circle, spacing=1, angle=np.pi/4+np.pi/2*height)
+        paths.append(infill)
 
 
-gc.preview(full_object)
+gc.preview(paths)

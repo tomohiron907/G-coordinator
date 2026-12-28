@@ -5,14 +5,14 @@ nozzle = 0.4
 thickness = 0.2
 LAYER = 2
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     x = np.array([100,-100,-100,100,100], dtype = float)
     y = np.array([100,100,-100,-100,100], dtype = float)
     z = np.full_like(x, (height+1)*thickness)
     wall = gc.Path(x, y, z)
-    infill = gc.line_infill(wall, infill_distance=0.4)
-    full_object.append(wall)
-    full_object.append(infill)
+    infill = gc.Infill.line(wall, spacing=0.4)
+    paths.append(wall)
+    paths.append(infill)
     
-gc.preview(full_object)
+gc.preview(paths)

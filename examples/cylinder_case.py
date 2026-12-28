@@ -3,7 +3,7 @@ import gcoordinator as gc
 
 LAYER =50
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     arg = np.linspace(0, np.pi*2,100)
     rad = 10
@@ -12,15 +12,12 @@ for height in range(LAYER):
     z = np.full_like(arg, height*0.2+0.2)
     wall = gc.Path(x, y, z)
     outer_wall = gc.Transform.offset(wall, 0.4)
-    full_object.append(wall)
-    full_object.append(outer_wall)
+    paths.append(wall)
+    paths.append(outer_wall)
     
     if height <2 :
-        bottom = gc.line_infill(wall, infill_distance = 0.4, angle = np.pi/4 + np.pi/2*height)
-        #bottom = gc.Transform.rotate_xy(bottom, np.pi/2*height)
-        bottom.print_speed = 400
-        bottom.z_hop = True
-        bottom.retraction = True
-        full_object.append(bottom)
+        bottom = gc.Infill.line(wall, spacing=0.4, angle=np.pi/4 + np.pi/2*height,
+                                print_speed=7, z_hop=True, retraction=True)   # mm/s
+        paths.append(bottom)
 
-gc.preview(full_object)
+gc.preview(paths)
