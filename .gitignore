@@ -9,7 +9,7 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 
-# Python dev venv (recreate with: uv venv .venv && pip install gcoordinator==0.0.23 msgpack numpy)
+# Python dev venv (recreate with: uv venv .venv && uv pip install gcoordinator==1.1.0)
 .venv/
 .venv-build/
 __pycache__/
