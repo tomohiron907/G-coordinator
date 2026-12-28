@@ -107,8 +107,11 @@ jobs:
 
       - name: Check that the bundled Python runs
         run: |
-          bin=(src-tauri/binaries/completion-data-*)
-          "${bin[0]}" | jq -e '(.gc | length) > 0 and (.np | length) > 0'
+          shopt -s nullglob
+          # v4 has one sidecar that takes a command; v3 has one binary per script.
+          bin=(src-tauri/binaries/gcoord-sidecar-* src-tauri/binaries/completion-data-*)
+          echo '{"command":"completion"}' | "${bin[0]}" |
+            jq -e '(.gc | length) > 0 and (.np | length) > 0'
 
       - name: Import the signing certificate
         id: signing
