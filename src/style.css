@@ -202,6 +202,67 @@ html, body {
   display: flex;
 }
 
+/* Color by speed or extrusion (top left of canvas) */
+#color-panel {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 160px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ddd;
+  font-size: 11px;
+}
+
+#color-mode {
+  background: #2d2d2d;
+  color: #ddd;
+  border: 1px solid #444;
+  border-radius: 3px;
+  font-size: 11px;
+  padding: 2px 4px;
+}
+
+#color-legend {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#color-legend.visible {
+  display: flex;
+}
+
+#color-legend-bar {
+  height: 8px;
+  border-radius: 2px;
+}
+
+#color-legend-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#color-legend-unit,
+#color-hint {
+  color: #999;
+}
+
+#color-hint {
+  display: none;
+  max-width: 200px;
+}
+
+#color-hint.visible {
+  display: block;
+}
+
 /* Layer slider (vertical, right side of canvas) */
 #layer-controls {
   position: absolute;

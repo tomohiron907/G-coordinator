@@ -71,6 +71,9 @@ export interface RunResult {
   travel_coords_b64: string;
   nozzleSize: number;
   pickle_b64: string;
+  /** Per point: mm/s and mm of filament per mm of path; absent when the settings make no G-code. */
+  speed_b64?: string;
+  extrusion_b64?: string;
 }
 
 export interface ExportResult {

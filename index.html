@@ -42,6 +42,21 @@
         <div id="canvas-container"></div>
         <div id="computing-overlay">Computing...</div>
 
+        <!-- Color by speed or extrusion (top left) -->
+        <div id="color-panel">
+          <select id="color-mode" title="Color the paths">
+            <option value="none">Color: white</option>
+            <option value="speed">Color: speed</option>
+            <option value="extrusion">Color: extrusion</option>
+          </select>
+          <div id="color-legend">
+            <div id="color-legend-bar"></div>
+            <div id="color-legend-labels"><span id="color-legend-min"></span><span id="color-legend-max"></span></div>
+            <div id="color-legend-unit"></div>
+          </div>
+          <div id="color-hint"></div>
+        </div>
+
         <!-- Layer slider (vertical, right side) -->
         <div id="layer-controls">
           <div id="layer-label">

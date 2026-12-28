@@ -127,8 +127,9 @@ def cmd_run(req):
         with open(msgpack_file, "rb") as f:
             data = msgpack.unpackb(f.read(), raw=False)
         with open(pickle_file, "rb") as f:
-            pickle_b64 = base64.b64encode(f.read()).decode()
-        return {
+            pickle_bytes = f.read()
+        pickle_b64 = base64.b64encode(pickle_bytes).decode()
+        result = {
             "success": True,
             "stdout": stdout,
             "path_lengths": data["path_lengths"],
@@ -138,11 +139,36 @@ def cmd_run(req):
             "nozzleSize": nozzle,
             "pickle_b64": pickle_b64,
         }
+        result.update(_point_values(pickle_bytes, settings, data["path_lengths"]))
+        return result
     finally:
         os.environ.pop("GCOORDINATOR_EXPORT_FILE", None)
         os.environ.pop("GCOORDINATOR_PICKLE_FILE", None)
         os.chdir(old_dir)
         shutil.rmtree(work_dir, ignore_errors=True)
+
+
+def _point_values(pickle_bytes, settings, path_lengths):
+    """Each point's speed (mm/s) and extrusion (mm of filament per mm of path), as the
+    G-code would have them with these settings, for coloring the preview; {} when the
+    paths make no G-code with them (the export says why)."""
+    import numpy as np
+    import gcoordinator as gc
+    from gcoordinator._viewer import point_values
+    from gcoordinator.path import flatten
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            gcode = gc.GCode(flatten(pickle.loads(pickle_bytes)), settings)
+            speed, extrusion = point_values(gcode)
+    except Exception:
+        return {}
+    if [len(v) for v in speed] != list(path_lengths):
+        return {}
+    b64 = lambda arrays: base64.b64encode(
+        np.concatenate(arrays).astype("<f4").tobytes()).decode() if arrays else ""
+    return {"speed_b64": b64(speed), "extrusion_b64": b64(extrusion)}
 
 
 # ---------------------------------------------------------------------------

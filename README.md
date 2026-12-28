@@ -116,6 +116,8 @@ For each layer, the path is appended to the `paths` list, and `gc.preview(paths)
 
 A Path can override print settings for itself only, e.g. `gc.Path(x, y, z, print_speed=30)` or `wall.fan_speed = 50` (speeds in mm/s, fan speed in percent). See the [gcoordinator documentation](https://gcoordinator.readthedocs.io/en/latest/) for infill, transforms and every setting.
 
+The "Color" menu at the top left of the preview colors the paths by speed (mm/s) or extrusion (mm of filament per mm of path), as the G-code will have them with the current settings, from blue (lowest) to red (highest). After changing a setting, run the script again to update the colors.
+
 # Printing settings
 
 Once modeling is complete, prepare the G-code in the settings panel on the right.
@@ -325,6 +327,8 @@ y座標は，
 そして，各レイヤーごとに，pathsのlistにPathを追加し，`gc.preview(paths)`でアプリに表示し，G-codeを出力できるようにしています．
 
 Pathごとに印刷設定を上書きすることもできます（`gc.Path(x, y, z, print_speed=30)`や`wall.fan_speed = 50`．速度はmm/s，ファンは%）．インフィルや変形，設定の一覧は[gcoordinatorのドキュメント](https://gcoordinator.readthedocs.io/ja/latest/)を参照してください．
+
+プレビュー左上の「Color」メニューで，パスを速度（mm/s）か吐出量（パス1 mmあたりのフィラメントのmm）で色分けできます．値は今の設定でG-codeにしたときのもので，青が最小，赤が最大です．設定を変えたら，スクリプトを実行し直すと色も更新されます．
 
 <br>
 

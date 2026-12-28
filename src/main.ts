@@ -197,6 +197,8 @@ runBtn.addEventListener('click', async () => {
       travel_path_lengths: result.travel_path_lengths,
       travel_coords_b64: result.travel_coords_b64,
       nozzleSize: result.nozzleSize,
+      speed_b64: result.speed_b64,
+      extrusion_b64: result.extrusion_b64,
     });
   } catch (e: unknown) {
     if (e instanceof SidecarError && e.stdout) consoleLog(e.stdout.replace(/\n$/, ''));
