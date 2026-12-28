@@ -346,7 +346,8 @@ COMMANDS = {
 def main():
     out = sys.stdout
     try:
-        req = json.loads(sys.stdin.read() or "{}")
+        # The app sends UTF-8; sys.stdin would decode it with the system's code page on Windows.
+        req = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
         command = req.get("command")
         if command not in COMMANDS:
             raise ValueError(f"unknown command {command!r}")
