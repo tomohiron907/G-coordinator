@@ -8,7 +8,7 @@ def rotation_calc(height):
     rotation=math.sin((x)*2.5*np.pi)
     return rotation*0.3
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     arg=np.linspace(0,2*np.pi,481)
     rad=22+ 4*np.floor(1.05*abs(np.sin(arg*40))) 
@@ -20,7 +20,7 @@ for height in range(LAYER):
     y = rad*np.sin(arg+rotation)
     z = np.full_like(arg, height*0.2+0.2)
     wall = gc.Path(x, y, z)
-    full_object.append(wall)
+    paths.append(wall)
 
 
 
@@ -34,7 +34,7 @@ for height in range(LAYER):
     y_c = rad_c*np.sin(arg_c+rotation)
     z_c = np.full_like(arg_c, height*0.2+0.2)
     wall_c = gc.Path(x_c, y_c, z_c)
-    full_object.append(wall_c)
+    paths.append(wall_c)
         
 
-gc.preview(full_object)
+gc.preview(paths)

@@ -45,6 +45,9 @@ controls.addEventListener('change', scheduleRender);
 
 const brightMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff, side: THREE.FrontSide, flatShading: true, shininess: 60 });
 const dimMaterial    = new THREE.MeshPhongMaterial({ color: 0x555555, side: THREE.FrontSide, flatShading: true, shininess: 60 });
+// Colored by speed or extrusion: the vertex colors, multiplied by white, or by grey to dim.
+const brightColorMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, side: THREE.FrontSide, flatShading: true, shininess: 60 });
+const dimColorMaterial    = new THREE.MeshPhongMaterial({ color: 0x555555, vertexColors: true, side: THREE.FrontSide, flatShading: true, shininess: 60 });
 
 // ---- Origin marker: axes + XYZ labels ----
 
@@ -96,7 +99,11 @@ scene.add(pathGroup);
 let bedGrid: THREE.LineSegments | null = null;
 let bedOutline: THREE.LineSegments | null = null;
 
-export function updateBedSize(bedX: number, bedY: number): void {
+/**
+ * Draw the bed: the printer's printable area (a polygon in G-code coordinates)
+ * with a 10 mm grid inside its bounding box.
+ */
+export function updateBed(area: [number, number][] | null): void {
     if (bedGrid) {
         scene.remove(bedGrid);
         bedGrid.geometry.dispose();
@@ -109,15 +116,19 @@ export function updateBedSize(bedX: number, bedY: number): void {
         (bedOutline.material as THREE.Material).dispose();
         bedOutline = null;
     }
+    const pts: [number, number][] = area && area.length >= 3 ? area : [[0, 0], [220, 0], [220, 220], [0, 220]];
+    const xs = pts.map(p => p[0]);
+    const ys = pts.map(p => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
 
-    // Rectangular grid from (0,0) to (bedX, bedY) — 10mm spacing
     const step = 10;
     const gridPts: number[] = [];
-    for (let y = 0; y <= bedY + 0.001; y += step) {
-        gridPts.push(0, y, 0,  bedX, y, 0);
+    for (let y = Math.ceil(minY / step) * step; y <= maxY + 0.001; y += step) {
+        gridPts.push(minX, y, 0,  maxX, y, 0);
     }
-    for (let x = 0; x <= bedX + 0.001; x += step) {
-        gridPts.push(x, 0, 0,  x, bedY, 0);
+    for (let x = Math.ceil(minX / step) * step; x <= maxX + 0.001; x += step) {
+        gridPts.push(x, minY, 0,  x, maxY, 0);
     }
     const gridGeo = new THREE.BufferGeometry();
     gridGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(gridPts), 3));
@@ -125,18 +136,24 @@ export function updateBedSize(bedX: number, bedY: number): void {
     bedGrid.renderOrder = -1;
     scene.add(bedGrid);
 
-    // Bed boundary outline (brighter)
-    const outlinePts = new Float32Array([
-        0,    0,    0,   bedX, 0,    0,
-        bedX, 0,    0,   bedX, bedY, 0,
-        bedX, bedY, 0,   0,    bedY, 0,
-        0,    bedY, 0,   0,    0,    0,
-    ]);
+    const outline: number[] = [];
+    for (let i = 0; i < pts.length; i++) {
+        const [x0, y0] = pts[i];
+        const [x1, y1] = pts[(i + 1) % pts.length];
+        outline.push(x0, y0, 0,  x1, y1, 0);
+    }
     const outlineGeo = new THREE.BufferGeometry();
-    outlineGeo.setAttribute('position', new THREE.BufferAttribute(outlinePts, 3));
+    outlineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(outline), 3));
     bedOutline = new THREE.LineSegments(outlineGeo, new THREE.LineBasicMaterial({ color: 0x888888, depthWrite: false }));
     bedOutline.renderOrder = -1;
     scene.add(bedOutline);
+
+    // Look at the middle of the bed, keeping the viewing direction.
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    const offset = camera.position.clone().sub(controls.target);
+    controls.target.set(cx, cy, 0);
+    camera.position.set(cx + offset.x, cy + offset.y, offset.z);
+    controls.update();
     scheduleRender();
 }
 
@@ -147,7 +164,7 @@ export function updateOrigin(x: number, y: number): void {
 }
 
 // Initialize with defaults; overridden once settings load
-updateBedSize(220, 220);
+updateBed(null);
 
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.15);
 scene.add(ambientLight);
@@ -186,6 +203,11 @@ let storedLayerCoords: Float32Array[] = [];
 let storedTravelCoords: Float32Array[] = [];
 let storedTravelPathLengths: number[] = [];
 let currentTopIndex = -1;
+// Each path's speed (mm/s) and extrusion (mm of filament per mm of path) per point, when
+// the run gave them (the settings make a G-code of the paths).
+let storedSpeed: Float32Array[] = [];
+let storedExtrusion: Float32Array[] = [];
+let lowerLayersDimmed = false;
 
 // ---- Vertical slider (layer range) ----
 
@@ -252,10 +274,17 @@ const hValLabel    = document.getElementById('curve-val')   as HTMLElement;
 const hTotalLabel  = document.getElementById('curve-total') as HTMLElement;
 
 function dimLowerLayers(dim: boolean): void {
+    lowerLayersDimmed = dim;
+    applyPathMaterials();
+}
+
+/** Each path's material: colored by value or white, dimmed below the top path while the curve slider runs. */
+function applyPathMaterials(): void {
+    const byValue = colorKnown();
     pathMeshes.forEach((mesh, i) => {
-        if (i < currentTopIndex) {
-            mesh.material = dim ? dimMaterial : brightMaterial;
-        }
+        const dim = lowerLayersDimmed && i < currentTopIndex;
+        mesh.material = byValue ? (dim ? dimColorMaterial : brightColorMaterial)
+                                : (dim ? dimMaterial : brightMaterial);
     });
 }
 
@@ -392,6 +421,7 @@ function buildDiamondTube(positions: Float32Array, N: number, nozzleSize: number
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(posOut, 3));
     geo.setIndex(new THREE.BufferAttribute(indexOut, 1));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12 * N).fill(1), 3));
     return geo;
 }
 
@@ -403,6 +433,8 @@ export interface PreviewData {
     travel_path_lengths: number[];
     travel_coords_b64: string;
     nozzleSize?: number;
+    speed_b64?: string;
+    extrusion_b64?: string;
 }
 
 export function applyPreviewData(msg: PreviewData): void {
@@ -430,6 +462,10 @@ export function applyPreviewData(msg: PreviewData): void {
     storedPathLengths = path_lengths;
     const allCoords = b64ToFloat32Array(coords_b64);
     const travelCoords = travel_coords_b64 ? b64ToFloat32Array(travel_coords_b64) : new Float32Array(0);
+    const allSpeed = msg.speed_b64 ? b64ToFloat32Array(msg.speed_b64) : null;
+    const allExtrusion = msg.extrusion_b64 ? b64ToFloat32Array(msg.extrusion_b64) : null;
+    storedSpeed = [];
+    storedExtrusion = [];
 
     // Build one diamond-tube Mesh per path
     let offset = 0;
@@ -441,6 +477,8 @@ export function applyPreviewData(msg: PreviewData): void {
         pathGroup.add(mesh);
         pathMeshes.push(mesh);
         storedLayerCoords.push(positions);
+        if (allSpeed) { storedSpeed.push(allSpeed.slice(offset, offset + len)); }
+        if (allExtrusion) { storedExtrusion.push(allExtrusion.slice(offset, offset + len)); }
         offset += len;
     }
 
@@ -509,8 +547,98 @@ export function applyPreviewData(msg: PreviewData): void {
         else      { line.geometry.setDrawRange(0, 0); }
     });
     updateSliderFill(vSlider, '--v-fill', true);
+    lowerLayersDimmed = false;
+    applyColorMode();
     applyHorizontalSlider();
     scheduleRender();
+}
+
+// ---- Coloring by speed or extrusion ----
+//
+// White by default; "speed" or "extrusion" colors each point by the print_speed (mm/s) or the
+// filament per mm of path of the segment that starts there, as the G-code will have them with
+// the panel's settings, from blue (lowest) to red (highest).
+
+type ColorMode = 'none' | 'speed' | 'extrusion';
+const COLOR_UNITS: Record<ColorMode, string> = { none: '', speed: 'mm/s', extrusion: 'mm of filament / mm' };
+const RAMP = ['#2f6fdb', '#25b5c9', '#7fd35a', '#f5d63d', '#f08a2c', '#d9342b'];   // low -> high
+const COLOR_MODE_KEY = 'gcoordinator.colorMode';
+
+const colorSelect = document.getElementById('color-mode') as HTMLSelectElement;
+const legend      = document.getElementById('color-legend') as HTMLElement;
+const legendMin   = document.getElementById('color-legend-min') as HTMLElement;
+const legendMax   = document.getElementById('color-legend-max') as HTMLElement;
+const legendUnit  = document.getElementById('color-legend-unit') as HTMLElement;
+const colorHint   = document.getElementById('color-hint') as HTMLElement;
+(document.getElementById('color-legend-bar') as HTMLElement).style.background =
+    `linear-gradient(to right, ${RAMP.join(', ')})`;
+
+let colorMode: ColorMode = (() => {
+    const saved = localStorage.getItem(COLOR_MODE_KEY);
+    return saved === 'speed' || saved === 'extrusion' ? saved : 'none';
+})();
+colorSelect.value = colorMode;
+colorSelect.addEventListener('change', () => {
+    colorMode = colorSelect.value as ColorMode;
+    localStorage.setItem(COLOR_MODE_KEY, colorMode);
+    applyColorMode();
+    scheduleRender();
+});
+
+function valuesOf(mode: ColorMode): Float32Array[] {
+    return mode === 'speed' ? storedSpeed : mode === 'extrusion' ? storedExtrusion : [];
+}
+
+function colorKnown(): boolean {
+    const values = valuesOf(colorMode);
+    return values.length > 0 && values.length === pathMeshes.length;
+}
+
+const rampColors = RAMP.map(c => new THREE.Color(c));
+function rampColor(t: number, out: THREE.Color): THREE.Color {
+    const x = Math.min(1, Math.max(0, t)) * (rampColors.length - 1);
+    const k = Math.min(rampColors.length - 2, Math.floor(x));
+    return out.copy(rampColors[k]).lerp(rampColors[k + 1], x - k);
+}
+
+function formatValue(v: number): string {
+    return Math.abs(v) >= 100 ? v.toFixed(0) : Number(v.toPrecision(3)).toString();
+}
+
+/** Color the points by the chosen value (or white), and show its legend. */
+function applyColorMode(): void {
+    const known = colorKnown();
+    colorHint.classList.toggle('visible', colorMode !== 'none' && pathMeshes.length > 0 && !known);
+    colorHint.textContent = 'Not known: these paths make no G-code with these settings (Export says why).';
+    legend.classList.toggle('visible', known);
+    if (known) {
+        const values = valuesOf(colorMode);
+        let lo = Infinity, hi = -Infinity;
+        for (const v of values) {
+            for (let j = 0; j < v.length; j++) {
+                if (Number.isFinite(v[j])) { lo = Math.min(lo, v[j]); hi = Math.max(hi, v[j]); }
+            }
+        }
+        const span = hi - lo;
+        const tmp = new THREE.Color();
+        values.forEach((v, i) => {
+            const attr = pathMeshes[i].geometry.getAttribute('color') as THREE.BufferAttribute;
+            const arr = attr.array as Float32Array;
+            for (let j = 0; j < v.length; j++) {
+                rampColor(span > 1e-12 ? (v[j] - lo) / span : 0.5, tmp);
+                for (let c = 0; c < 4; c++) {
+                    const k = (j * 4 + c) * 3;
+                    arr[k] = tmp.r; arr[k + 1] = tmp.g; arr[k + 2] = tmp.b;
+                }
+            }
+            attr.needsUpdate = true;
+        });
+        const unit = COLOR_UNITS[colorMode];
+        legendMin.textContent = formatValue(lo);
+        legendMax.textContent = span > 1e-12 ? formatValue(hi) : '';
+        legendUnit.textContent = span > 1e-12 ? unit : `${unit} (all the same)`;
+    }
+    applyPathMaterials();
 }
 
 export function showComputing(visible: boolean): void {

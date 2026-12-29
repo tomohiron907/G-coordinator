@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import * as monaco from 'monaco-editor';
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import { invoke } from '@tauri-apps/api/core';
+import { sidecar } from './sidecar.ts';
 
 self.MonacoEnvironment = {
   getWorker(_: unknown, _label: string) {
@@ -9,14 +9,24 @@ self.MonacoEnvironment = {
   },
 };
 
-const DEFAULT_CODE = `# Documentation:
+const DEFAULT_CODE = `# gcoordinator 1.x documentation:
 # English:  https://gcoordinator.readthedocs.io/en/latest/
 # Japanese: https://gcoordinator.readthedocs.io/ja/latest/
+#
+# (0, 0) is the center of the bed. Speeds are in mm/s, the fan speed in percent.
+# The printer, filament and other print settings are on the right.
 
+import numpy as np
 import gcoordinator as gc
 
+paths = []
+t = np.linspace(0, 2 * np.pi, 100)
+for layer in range(50):
+    z = np.full_like(t, (layer + 1) * 0.2)
+    wall = gc.Path(10 * np.cos(t), 10 * np.sin(t), z)
+    paths.append(wall)
 
-gc.preview()
+gc.preview(paths)
 `;
 
 let editor: monaco.editor.IStandaloneCodeEditor | null = null;
@@ -34,9 +44,16 @@ interface CompletionItem {
   members?: CompletionItem[];
 }
 
+interface PathSetting {
+  name: string;
+  unit: string;
+  doc: string;
+}
+
 interface CompletionData {
   gc?: CompletionItem[];
   np?: CompletionItem[];
+  path_settings?: PathSetting[];
 }
 
 // ---- Dynamic completions ----
@@ -114,7 +131,7 @@ function buildSuggestions(
 async function registerDynamicCompletions(): Promise<void> {
   let data: CompletionData;
   try {
-    data = await invoke<CompletionData>('get_completion_data');
+    data = await sidecar.completion() as CompletionData;
   } catch (e) {
     console.warn('Could not load completion data:', e);
     return;
@@ -145,6 +162,26 @@ async function registerDynamicCompletions(): Promise<void> {
       // np. → show numpy top-level
       if (/\bnp\.$/.test(textBefore) && data.np) {
         return { suggestions: buildSuggestions(data.np, model, position) };
+      }
+
+      // wall. → settings of a Path (wall.print_speed = 30)
+      if (/\b[a-z_]\w*\.$/.test(textBefore) && data.path_settings) {
+        const word = model.getWordUntilPosition(position);
+        const range: monaco.IRange = {
+          startLineNumber: position.lineNumber, endLineNumber: position.lineNumber,
+          startColumn: word.startColumn, endColumn: word.endColumn,
+        };
+        const settings = data.path_settings.map((s): monaco.languages.CompletionItem => ({
+          label: s.name,
+          kind: monaco.languages.CompletionItemKind.Field,
+          detail: [s.doc, s.unit].filter(Boolean).join(', '),
+          insertText: s.name,
+          range,
+        }));
+        const attrs = ['x', 'y', 'z', 'coords', 'start', 'end', 'center', 'travel_path'].map((name): monaco.languages.CompletionItem => ({
+          label: name, kind: monaco.languages.CompletionItemKind.Property, insertText: name, range,
+        }));
+        return { suggestions: [...settings, ...attrs] };
       }
 
       return { suggestions: [] };

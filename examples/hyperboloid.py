@@ -21,7 +21,7 @@ def amp_calc(height):
     return amp
 
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     arg = np.linspace(0, np.pi*2,401)
     amp = amp_calc(height)
@@ -31,7 +31,7 @@ for height in range(LAYER):
     y = rad*np.sin(arg+angle)
     z = np.full_like(arg, height*0.3+0.2)
     outer_wall = gc.Path(x, y, z)
-    full_object.append(outer_wall)
+    paths.append(outer_wall)
     
 
     for i in range(2):
@@ -42,7 +42,7 @@ for height in range(LAYER):
         y = rad*np.sin(arg+angle)
         z = np.full_like(arg, height*0.3+0.2)
         inner_wall = gc.Path(x, y, z)
-        full_object.append(inner_wall)
+        paths.append(inner_wall)
     
-gc.preview(full_object)
+gc.preview(paths)
 

@@ -42,6 +42,21 @@
         <div id="canvas-container"></div>
         <div id="computing-overlay">Computing...</div>
 
+        <!-- Color by speed or extrusion (top left) -->
+        <div id="color-panel">
+          <select id="color-mode" title="Color the paths">
+            <option value="none">Color: white</option>
+            <option value="speed">Color: speed</option>
+            <option value="extrusion">Color: extrusion</option>
+          </select>
+          <div id="color-legend">
+            <div id="color-legend-bar"></div>
+            <div id="color-legend-labels"><span id="color-legend-min"></span><span id="color-legend-max"></span></div>
+            <div id="color-legend-unit"></div>
+          </div>
+          <div id="color-hint"></div>
+        </div>
+
         <!-- Layer slider (vertical, right side) -->
         <div id="layer-controls">
           <div id="layer-label">
@@ -62,36 +77,10 @@
 
       <!-- Right Pane -->
       <div id="right-pane">
-        <button id="machine-settings-btn">Machine Settings</button>
-        <div id="tweakpane-container"></div>
-        <button id="export-gcode-btn">Export G-code</button>
+        <div id="settings-panel"></div>
+        <button id="export-gcode-btn" disabled>Export G-code</button>
       </div>
 
-    </div>
-
-    <!-- Machine Settings Dialog -->
-    <div id="machine-settings-dialog" class="ms-overlay" hidden>
-      <div class="ms-dialog-box">
-        <div class="ms-header">
-          <span>Machine Settings</span>
-          <button class="ms-close-btn" id="ms-close-btn">&#x2715;</button>
-        </div>
-        <div class="ms-body">
-          <div id="ms-tweakpane-container"></div>
-          <section class="ms-section">
-            <h3 class="ms-section-title">Start G-code</h3>
-            <textarea id="ms-start-gcode" class="ms-gcode-editor" spellcheck="false"></textarea>
-          </section>
-          <section class="ms-section">
-            <h3 class="ms-section-title">End G-code</h3>
-            <textarea id="ms-end-gcode" class="ms-gcode-editor" spellcheck="false"></textarea>
-          </section>
-        </div><!-- .ms-body -->
-        <div class="ms-footer">
-          <button id="ms-cancel-btn" class="ms-btn ms-btn-cancel">Cancel</button>
-          <button id="ms-save-btn" class="ms-btn ms-btn-save">Save</button>
-        </div>
-      </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

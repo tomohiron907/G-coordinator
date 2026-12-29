@@ -23,12 +23,12 @@ def lissajous(a, b, d, height):
         wall.z_hop = True
     return wall
 
-full_object=[]
+paths=[]
 for height in range(LAYER):
     for i in range(0, 5):
         for j in range(0, 5):
             curve = lissajous(i+1, j+1, np.pi/2.86*(i+1)*(j+1), height)
-            full_object.append(curve)
+            paths.append(curve)
 
 
-gc.preview(full_object)
+gc.preview(paths)
