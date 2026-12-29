@@ -1,0 +1,211 @@
+# Builds the macOS (Apple Silicon) DMG and the Windows installer.
+#
+#   Tag push (v4.0.0)   signed and notarized build, attached to a DRAFT release
+#   Manual run          same build, kept as workflow artifacts (unsigned on macOS
+#                       if the signing secrets are not registered)
+#   Pull request        unsigned build, to check that packaging still works
+#
+# Repository secrets for macOS signing:
+#   APPLE_CERTIFICATE           Developer ID Application certificate (.p12), base64
+#   APPLE_CERTIFICATE_PASSWORD  password of that .p12
+#   APPLE_PASSWORD              app-specific password from appleid.apple.com
+name: Build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/build.yml"
+      - "scripts/**"
+      - "python/**"
+      - "src-tauri/**"
+      - "package.json"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Read the app version and compare it with the tag
+        id: version
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          cargo_version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)
+          if [[ "$version" != "$cargo_version" ]]; then
+            echo "::error::tauri.conf.json is $version but Cargo.toml is $cargo_version"
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the app version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: MacOS
+            runner: macos-26
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+            installer: dmg/*.dmg
+            ext: dmg
+          - name: Windows
+            runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+            installer: nsis/*.exe
+            ext: exe
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Install the Rust target
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+
+      - run: npm ci
+
+      - name: Build the Python sidecars
+        run: bash scripts/build_python.sh
+
+      - name: Check that the bundled Python runs
+        run: |
+          shopt -s nullglob
+          # v4 has one sidecar that takes a command; v3 has one binary per script.
+          bin=(src-tauri/binaries/gcoord-sidecar-* src-tauri/binaries/completion-data-*)
+          echo '{"command":"completion"}' | "${bin[0]}" |
+            jq -e '(.gc | length) > 0 and (.np | length) > 0'
+
+      - name: Import the signing certificate
+        id: signing
+        if: runner.os == 'macOS' && github.event_name != 'pull_request'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+        run: |
+          if [[ -z "$APPLE_CERTIFICATE" || -z "$APPLE_CERTIFICATE_PASSWORD" || -z "$APPLE_PASSWORD" ]]; then
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              echo "::error::A release needs the secrets APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD and APPLE_PASSWORD"
+              exit 1
+            fi
+            echo "::warning::Signing secrets are not registered. Building without signing."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/build.keychain-db"
+          keychain_password=$(openssl rand -hex 24)
+          printf '%s' "$APPLE_CERTIFICATE" | openssl base64 -d -A -out "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build the app (signed and notarized)
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          # The signing identity comes from tauri.conf.json.
+          APPLE_ID: tomohiron907@gmail.com
+          APPLE_TEAM_ID: 72Y2MB92H5
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+        run: npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      # "-" is an ad-hoc signature: no certificate needed, not for distribution.
+      - name: Build the app (no certificate)
+        if: steps.signing.outputs.signed != 'true'
+        run: >-
+          npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+          --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+
+      - name: Verify the signature and notarization
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          app="$BUNDLE_DIR/macos/G-coordinator.app"
+          codesign --verify --deep --strict "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose "$app"
+
+      - name: Rename the installer
+        env:
+          SUFFIX: ${{ runner.os == 'macOS' && steps.signing.outputs.signed != 'true' && '_unsigned' || '' }}
+        run: |
+          mkdir -p out
+          files=("$BUNDLE_DIR"/${{ matrix.installer }})
+          cp "${files[0]}" "out/G-coordinator_${{ needs.version.outputs.version }}_${{ matrix.name }}${SUFFIX}.${{ matrix.ext }}"
+          ls -l out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Attach the installers to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" != true ]]; then
+              echo "::error::Release $TAG is already published. Its files were not replaced."
+              exit 1
+            fi
+            gh release upload "$TAG" out/* --clobber
+          else
+            gh release create "$TAG" out/* --draft --verify-tag --title "G-coordinator $TAG" --generate-notes
+          fi
